@@ -227,7 +227,7 @@ body:not([data-lang="java"]) .lang-note,body:not([data-lang="java"]) .langhint{d
 .pg header p{margin:0}
 .pg header nav a{text-decoration:none}
 @media (max-width:640px){.pg header>div{padding-top:18px!important;padding-bottom:22px!important;gap:20px!important}.pg header nav{font-size:13.5px!important}.pg header nav>span{order:3;flex-basis:100%;font-size:11.5px!important}.pg header p[style*="font-size: 17px"]{font-size:15.5px!important}}
-.stw{overflow-x:auto;margin:0 -4px;padding:0 4px 4px;scrollbar-width:thin}
+.stw{overflow-x:auto;margin:-10px -12px 0;padding:10px 12px 4px;scrollbar-width:thin}
 .sts{position:relative;display:flex;justify-content:space-between;gap:16px;width:max-content;min-width:100%;--hb:var(--band);--fg:#fff}
 /* the line: a faint full track, then a solid fill up to the station you are at */
 .sts>.trk{position:absolute;left:0;right:0;top:14px;height:4px;border-radius:2px;pointer-events:none;background:color-mix(in srgb,var(--fg) 30%,transparent)!important}
