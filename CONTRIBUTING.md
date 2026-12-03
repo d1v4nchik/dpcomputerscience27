@@ -33,7 +33,9 @@ Then open <http://localhost:8000>. Any static file server works. Opening `index.
 │   ├── js/app.js              # Router, search, flashcards, practice and number drill
 │   ├── js/offline.js          # Offline support and the "newer copy" banner
 │   └── img/                   # Social preview image and app icons
+├── notes/                     # Plain HTML copy of every topic and the glossary, for search engines
 ├── tools/build_offline.py     # Packs everything into the one-file offline download
+├── tools/build_seo.py         # Writes notes/ and sitemap.xml from the topic pages
 ├── favicon.svg
 ├── robots.txt
 └── sitemap.xml
@@ -43,6 +45,9 @@ The site is published with GitHub Pages straight from `main`. On every change to
 *Offline copy* workflow rebuilds `ib-cs-notes-offline.html` and attaches it to the
 [`offline` release](https://github.com/d1v4nchik/dpcomputerscience27/releases/tag/offline). To build
 it yourself, run `python3 tools/build_offline.py`.
+
+After changing the notes, run `python3 tools/build_seo.py` and commit `notes/` and `sitemap.xml`
+with your change, so search engines see the same content.
 
 When you change `app.js`, `data.js` or `style.css`, bump the `?v=` number on their tags in
 `index.html` so browsers fetch the new file.
