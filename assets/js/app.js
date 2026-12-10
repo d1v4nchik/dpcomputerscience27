@@ -476,8 +476,12 @@ function parse(h){
   for(var i=0;i<CS.index.length;i++)if(CS.index[i].s===id)return {v:'page',p:CS.index[i].p,s:id};
   return {v:'map'};
 }
+/* a new tab or topic fades in rather than appearing all at once */
+var SHOWN='';
 function show(v){
-  document.querySelectorAll('.view').forEach(function(el){el.classList.toggle('on',el.id==='view-'+v)});
+  var k=v+(v==='page'?'|'+CUR.p:''),fresh=k!==SHOWN;SHOWN=k;
+  document.querySelectorAll('.view').forEach(function(el){var on=el.id==='view-'+v;el.classList.toggle('on',on);
+    if(on&&fresh&&!CALM.matches){el.classList.remove('vin');void el.offsetWidth;el.classList.add('vin')}});
   var tab=v==='page'?(SPECIAL_R[CUR.p]||'map'):(v==='flashcards'||v==='specimen'?'practice':v);
   document.querySelectorAll('#tabs a').forEach(function(a){a.classList.toggle('on',a.dataset.v===tab)});
 }
@@ -800,7 +804,7 @@ function lineFill(art){
   var sts=art&&art.querySelector('.sts'),f=sts&&sts.querySelector('.trk-fill'),c=sts&&sts.querySelector('.st.cur .dot');if(!f)return;
   if(!c){f.style.width='0';return}
   var r=sts.getBoundingClientRect(),d=c.getBoundingClientRect();f.style.width=Math.max(0,d.left+d.width/2-r.left)+'px';
-  var w=art.querySelector('.stw');if(w&&w.scrollWidth>w.clientWidth){var x=d.left-r.left-w.clientWidth/2;w.scrollLeft=Math.max(0,x)}
+  var w=art.querySelector('.stw');if(w&&w.scrollWidth>w.clientWidth){var x=Math.max(0,d.left-r.left-w.clientWidth/2);if(Math.abs(w.scrollLeft-x)>2)w.scrollTo({left:x,behavior:art._lf&&!CALM.matches?'smooth':'auto'})}art._lf=1;
 }
 /* whole-line layout: follow the reader down the page so the stepper and route sidebar stay in step.
    A stop becomes current once its top passes a line 35% down the screen; while a click is scrolling the page there,
@@ -821,7 +825,9 @@ function showSec(art,id,scroll){
   var cur=v.filter(function(s){return s.id===id})[0]||v[0];
   if(art._cur&&art._cur!==cur.id)markRead(CUR.p,art._cur);art._cur=cur.id;
   CUR.s=cur.id;LASTSEC[CUR.p]=cur.id;lsSet('csLast',LASTSEC);lsSet('csLastRoute',{p:CUR.p,s:cur.id});
+  var moved=!cur.classList.contains('cur');
   art.querySelectorAll('.secs>section').forEach(function(s){s.classList.toggle('cur',s===cur)});
+  if(MODE==='step'&&moved&&art._shown&&!CALM.matches){cur.classList.remove('sin');void cur.offsetWidth;cur.classList.add('sin')}art._shown=1;
   var vis=[].filter.call(art.querySelectorAll('.st'),function(b){return b.offsetParent!==null}),ci=-1;
   vis.forEach(function(b,k){if(b.dataset.sec===cur.id)ci=k});
   art.querySelectorAll('.st').forEach(function(b){var on=b.dataset.sec===cur.id;b.classList.toggle('cur',on);b.classList.toggle('done',vis.indexOf(b)>-1&&vis.indexOf(b)<ci);b.setAttribute('aria-current',on?'step':'false')});
@@ -871,6 +877,7 @@ function openTerm(tid,from){
   h+='<div class="sh-links">'+(t.p?'<a class="minibtn" href="#'+routeOf(t.p)+(t.s?'.'+t.s:'')+'">Open in the notes →</a>':'')+'<button type="button" class="minibtn" id="sh-fc">Flashcards for '+esc(t.g)+'</button></div></div>';
   $('sheet-in').innerHTML=h;
   if(t.fig){var fb=$('sh-figbox'),tp=tplOf('fig-'+t.fig);if(fb&&tp)fb.appendChild(tp.content.cloneNode(true))}
+  clearTimeout(SHEET.t);$('sheet').classList.remove('out');$('sheet-scrim').classList.remove('out');
   $('sheet').hidden=false;$('sheet-scrim').hidden=false;SHEET.open=true;
   $('sh-close').onclick=function(){closeSheet()};
   $('sh-fc').onclick=function(){closeSheet(true);if(window.csFc)window.csFc.openTopics([t.g],'flash');nav('flashcards')};
@@ -878,7 +885,10 @@ function openTerm(tid,from){
   $('sheet-in').scrollTop=0;$('sh-close').focus();
 }
 function closeSheet(silent){
-  if(!SHEET.open)return;SHEET.open=false;$('sheet').hidden=true;$('sheet-scrim').hidden=true;
+  if(!SHEET.open)return;SHEET.open=false;
+  /* slide back out the way it came in, unless the reader is jumping somewhere else */
+  var sh=$('sheet'),sc=$('sheet-scrim'),done=function(){sh.hidden=true;sc.hidden=true;sh.classList.remove('out');sc.classList.remove('out')};
+  if(silent||CALM.matches)done();else{sh.classList.add('out');sc.classList.add('out');SHEET.t=setTimeout(done,190)}
   if(!silent&&SHEET.ret&&SHEET.ret.focus){try{SHEET.ret.focus({preventScroll:true})}catch(e){}}
 }
 window.csOpenTerm=openTerm;

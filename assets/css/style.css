@@ -103,6 +103,8 @@ button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 .view{display:none}
 .view.on{display:block}
+/* switching tab or topic: the new view fades in (opacity only, so sticky and fixed parts inside are unaffected) */
+.view.vin{animation:fadein .24s ease-out}
 .gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
 /* ---------------- top bar ---------------- */
@@ -258,6 +260,9 @@ body:not([data-lang="java"]) .lang-note,body:not([data-lang="java"]) .langhint{d
 .secs{width:100%;max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
 .secs>section{margin:0!important;min-width:0}
 .pg.step .secs>section:not(.cur){display:none!important}
+/* One stop layout: the next stop eases in instead of swapping */
+.pg.step .secs>section.cur.sin{animation:secin .28s cubic-bezier(.2,.7,.3,1)}
+@keyframes secin{from{opacity:0;transform:translateY(8px)}}
 .pg main>nav{max-width:880px;width:100%;margin:0 auto}
 .pg.step:not(.last) main>nav{display:none!important}
 .pgtools{width:100%;max-width:880px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
@@ -312,7 +317,14 @@ button.gl.gA1{--mid:#8EA8E6}button.gl.gA2{--mid:#7CC4B1}button.gl.gA3{--mid:#F2B
 button.gl.gB1{--mid:#B3A4EE}button.gl.gB2{--mid:#7FC3D6}button.gl.gB3{--mid:#EDA19C}button.gl.gB4{--mid:#E6C65C}
 
 /* ---------------- term sheet ---------------- */
-.sheet-scrim{position:fixed;inset:0;background:var(--scrim);z-index:80}
+.sheet-scrim{position:fixed;inset:0;background:var(--scrim);z-index:80;animation:fadein .22s ease}
+.sheet-scrim.out{animation:fadeout .19s ease forwards}
+.sheet.out{animation:slideout .19s ease-in forwards}
+@media (max-width:640px){.sheet.out{animation:slidedown .19s ease-in forwards}}
+@keyframes fadein{from{opacity:0}}
+@keyframes fadeout{to{opacity:0}}
+@keyframes slideout{to{transform:translateX(40px);opacity:0}}
+@keyframes slidedown{to{transform:translateY(40px);opacity:0}}
 .sheet{position:fixed;z-index:90;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);color:var(--ink);box-shadow:-10px 0 40px rgba(0,0,0,.25);display:flex;flex-direction:column;animation:slidein .22s ease}
 @keyframes slidein{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
 .sheet-in{overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) 22px;display:flex;flex-direction:column;gap:14px}
@@ -1570,3 +1582,11 @@ figure:has(.erow){container-type:inline-size}
 .erow>div>svg{margin:40px 0}
 .erow>div:not([style*="border"]){width:auto}
 }
+
+/* fold-outs (marking points, IB guide wording, "more" boxes) open and close smoothly where the browser can animate to auto height */
+@supports selector(::details-content){
+  details{interpolate-size:allow-keywords}
+  details::details-content{block-size:0;overflow:clip;transition:block-size .26s cubic-bezier(.4,0,.2,1),content-visibility .26s allow-discrete}
+  details[open]::details-content{block-size:auto}
+}
+@media (prefers-reduced-motion:reduce){details::details-content{transition:none}}
