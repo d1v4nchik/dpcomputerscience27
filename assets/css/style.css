@@ -1057,23 +1057,37 @@ body[data-tb="on"] .secs>section:has(> .tb) .exdef{display:none!important}
 .rst{position:relative}
 .rst>button{position:relative;display:grid;grid-template-columns:24px 1fr;column-gap:10px;align-items:start;width:100%;text-align:left;font:inherit;background:none;border:0;border-radius:10px;padding:6px 6px 6px 0;cursor:pointer;color:var(--ink)}
 .rst>button:hover{background:var(--soft2)}
-.rst.past::after{content:"";position:absolute;left:10px;top:-12px;height:calc(100% + 0px);width:4px;background:var(--rl);border-radius:2px;z-index:0}
-.rst.cur::after{content:"";position:absolute;left:10px;top:-12px;height:24px;width:4px;background:var(--rl);border-radius:2px;z-index:0}
-.rst:first-child.past::after,.rst:first-child.cur::after{top:12px}
-.rdot{position:relative;z-index:1;grid-row:1/span 2;justify-self:center;margin-top:3px;width:16px;height:16px;border-radius:50%;box-sizing:border-box;background:var(--card);border:3px solid var(--rl)}
+/* the solid part of the line: one bar whose height app.js eases to the current dot */
+.rline>.rfill{position:absolute;left:10px;top:12px;width:4px;height:0;border-radius:2px;background:var(--rl);pointer-events:none;z-index:0}
+.rdot{position:relative;z-index:1;grid-row:1/span 2;justify-self:center;margin-top:3px;width:16px;height:16px;border-radius:50%;box-sizing:border-box;background:var(--card);border:3px solid var(--rl);transform:scale(1);transition:transform .3s cubic-bezier(.3,1.4,.5,1),background-color .25s,box-shadow .3s,border-color .25s}
 .rst.term .rdot{border-radius:5px}
 .rst.past .rdot,.rst.read .rdot{background:var(--rl)}
 .rst.read .rdot::after{content:"";position:absolute;inset:0;background:var(--on);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/9px no-repeat}
-.rst.cur .rdot{width:22px;height:22px;margin-top:0;background:var(--rl);border:0;box-shadow:0 0 0 5px color-mix(in srgb,var(--rl) 24%,transparent)}
-.rst.cur .rdot::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:var(--card);-webkit-mask:none;mask:none}
+.rst.cur .rdot{transform:scale(1.375);background:var(--rl);border-color:var(--rl);box-shadow:0 0 0 3.6px color-mix(in srgb,var(--rl) 24%,transparent)}
+.rst.cur .rdot::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:var(--card);-webkit-mask:none;mask:none}
 .rst.term.cur .rdot,.rst.term.cur .rdot::after{border-radius:6px}
-.rn{font-size:14px;font-weight:600;line-height:1.3;padding-top:2px}
+.rn{font-size:14px;font-weight:600;line-height:1.3;padding-top:2px;transition:color .25s}
 .rst:not(.cur):not(.past) .rn{color:var(--muted)}
 .rst.cur .rn{font-weight:800;color:var(--tdark)}
 .rcode{grid-column:2;font-family:var(--f-mono);font-size:10.5px;color:var(--muted);margin-top:1px}
-.rail .rsub{list-style:none;margin:2px 0 6px 34px!important;padding:0!important;display:flex;flex-direction:column;gap:0!important;border-left:2px solid var(--hair)}
-.rsub button{display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;line-height:1.35;color:var(--muted);background:none;border:0;padding:4px 8px;cursor:pointer;border-radius:0 8px 8px 0}
+/* this stop's headings: the list slides open under the current stop and closed under the one you left */
+.rsubw{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .34s cubic-bezier(.4,0,.2,1),opacity .22s}
+.rst.open>.rsubw{grid-template-rows:1fr;opacity:1;transition:grid-template-rows .34s cubic-bezier(.4,0,.2,1),opacity .3s .08s}
+.rsubw>.rsub{min-height:0;overflow:hidden}
+.rail .rsub{list-style:none;margin:0 0 0 34px!important;padding:0!important;display:flex;flex-direction:column;gap:0!important;border-left:2px solid var(--hair)}
+.rsub li{margin:0!important}
+.rsub li:first-child{padding-top:2px}.rsub li:last-child{padding-bottom:6px}
+.rsub button{position:relative;display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;line-height:1.35;color:var(--muted);background:none;border:0;padding:4px 8px;cursor:pointer;border-radius:0 8px 8px 0;transition:color .2s,background-color .2s}
+.rsub button::before{content:"";position:absolute;left:-2px;top:4px;bottom:4px;width:2px;background:var(--rl);transform:scaleY(0);transition:transform .25s}
+.rsub button.on{color:var(--ink);font-weight:600}
+.rsub button.on::before{transform:scaleY(1)}
 .rsub button:hover{color:var(--ink);background:var(--soft2)}
+/* the boxes under the route change with the stop: a short fade so they don't snap */
+.rmore{display:flex;flex-direction:column;gap:12px}
+.rmore:empty{display:none}
+.rmore.rin{animation:rin .32s ease-out}
+@keyframes rin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rdot,.rn,.rsubw,.rst.open>.rsubw,.rsub button,.rsub button::before{transition:none}.rmore.rin{animation:none}}
 /* IB guide wording */
 .ru{border-top:1px solid var(--hair);padding:8px 0 4px}
 .ru:first-of-type{border-top:0;padding-top:0}
