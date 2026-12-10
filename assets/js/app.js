@@ -627,6 +627,32 @@ function loadTpl(tries){
 var CALM=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
 var MODE=lsGet('csMode','step'),LASTSEC=lsGet('csLast',{});
 function visibleSecs(art){return [].filter.call(art.querySelectorAll('.secs>section'),function(s){return !(isSL()&&s.hasAttribute('data-hl'))})}
+
+/* stop counters and next/previous links follow the chosen level (HL adds stops) */
+function lineNav(art,p){
+  var vis=[];CS.lines.forEach(function(l){l.pages.forEach(function(g){if(!(g.hl&&isSL()))vis.push({id:g.id,line:l.id,hl:g.hl})})});
+  var i=-1;vis.forEach(function(v,k){if(v.id===p)i=k});if(i<0)return;
+  var me=vis[i],inLine=vis.filter(function(v){return v.line===me.line}),pos=inLine.indexOf(me)+1,prev=vis[i-1],next=vis[i+1];
+  function full(v){return (CS.meta[v.id]||{}).title||v.id}
+  function short(v){return full(v).replace(/^\S+\s+/,'')}
+  var hdr=art.querySelector('header nav');
+  if(hdr){
+    [].forEach.call(hdr.querySelectorAll('span'),function(sp){if(/^Line \w+ · stop/.test(sp.textContent))sp.textContent='Line '+me.line+' · stop '+pos+' of '+inLine.length+(me.hl?' · HL':'')});
+    [].forEach.call(hdr.querySelectorAll('a'),function(a){
+      if(!/^(Next:|Change to line)/.test(a.textContent.trim()))return;
+      if(!next){a.remove();return}
+      a.setAttribute('href','#'+next.id);a.textContent=next.line===me.line?'Next: '+short(next)+' →':'Change to line '+next.line+' →';
+    });
+  }
+  var navs=art.querySelectorAll('main > nav, nav'),foot=navs[navs.length-1];
+  if(foot&&foot!==hdr){
+    [].forEach.call(foot.querySelectorAll('a'),function(a){
+      var sp=a.querySelectorAll('span');if(sp.length<2||a.getAttribute('href')==='#map')return;var lab=sp[0].textContent;
+      if(/Previous|Back to line/.test(lab)){if(!prev)return;a.setAttribute('href','#'+prev.id);sp[0].textContent=prev.line===me.line?'← Previous stop':'← Back to line '+prev.line;sp[1].textContent=full(prev)}
+      else if(/Next stop|Change to line/.test(lab)){if(!next)return;a.setAttribute('href','#'+next.id);sp[0].textContent=next.line===me.line?'Next stop →':'Change to line '+next.line+' →';sp[1].textContent=full(next)}
+    });
+  }
+}
 function mountPage(p,sec){
   var view=$('view-page'),tpl=tplOf('pg-'+p);WAITING=false;
   if(!tpl){if(!TPL_READY){WAITING=true;view.innerHTML='<div class="wrap"><p class="note">Loading the notes…</p></div>';return}nav('map');return}
@@ -639,7 +665,7 @@ function mountPage(p,sec){
   view.appendChild(tpl.content.cloneNode(true));
   var art=view.querySelector('.pg'),secs=art.querySelector('.secs');
   if(!secs){return}
-  initLine(art);buildRail(art,p);
+  initLine(art);buildRail(art,p);lineNav(art,p);
   var tools=document.createElement('div');tools.className='pgtools';
   tools.innerHTML='<span class="steplabel" id="steplabel"></span><span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="seg" role="group" aria-label="Layout"><button type="button" data-mode="step" aria-pressed="'+(MODE==='step')+'">One stop</button><button type="button" data-mode="all" aria-pressed="'+(MODE!=='step')+'">Whole line</button></span>'+
     '<span class="seg tbsw" role="group" aria-label="Notes style"><button type="button" data-tb="0" aria-pressed="'+!TB+'" title="Short revision notes">Cheat sheet</button><button type="button" data-tb="1" aria-pressed="'+TB+'" title="Every stop explained in full sentences, with the diagrams and worked examples; the short definition boxes are left to Cheat sheet">Textbook</button></span>'+
@@ -1935,4 +1961,47 @@ function ask(st){
   st.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.id==='cd-show')done(false);if(b.id==='cd-next')ask(st);if(b.id==='cd-set')window.csDrill(st)};
 }
 document.addEventListener('keydown',function(e){var v=$('view-flashcards');if(!v||!v.classList.contains('on'))return;if(e.key==='Enter'&&D.done&&$('cd-next')&&document.activeElement&&document.activeElement.tagName!=='INPUT'){e.preventDefault();ask($('fc-stage'))}});
+})();
+
+/* ---------- wide diagrams: scale to fit the column, tap to see full size ---------- */
+(function(){
+  var SEL='div[style*="overflow-x: auto"] > div[role="img"][style*="position: relative"]';
+  var ro=window.ResizeObserver?new ResizeObserver(function(es){es.forEach(function(e){fit(e.target)})}):null;
+  function fit(wrap){
+    var d=wrap.firstElementChild;if(!d)return;
+    var w=d._w||(d._w=parseFloat(d.style.width)),h=d._h||(d._h=parseFloat(d.style.height));
+    var avail=wrap.clientWidth;if(!w||!h||!avail)return;
+    var s=Math.min(1,avail/w);
+    if(s<1){
+      var t='scale('+s.toFixed(4)+')';
+      var hh=Math.ceil(h*s)+(s<0.8?30:0)+'px';if(d.style.transform!==t||wrap.style.height!==hh){d.style.transform=t;d.style.transformOrigin='top left';d.style.margin='0';wrap.style.height=hh;wrap.style.overflow='hidden'}
+    }else if(d.style.transform){d.style.transform='';d.style.margin='0 auto';wrap.style.height='';wrap.style.overflow=''}
+    wrap.classList.toggle('dg-small',s<0.8);
+  }
+  function scan(root){
+    (root.querySelectorAll?root:document).querySelectorAll(SEL).forEach(function(d){
+      var wrap=d.parentElement;if(wrap._dg)return;wrap._dg=1;wrap.classList.add('dg-wrap');
+      if(ro)ro.observe(wrap);else fit(wrap);
+    });
+  }
+  function open(d){
+    var ov=document.createElement('div');ov.className='dg-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Diagram at full size');
+    var box=document.createElement('div');box.className='dg-ov-in';
+    var c=d.cloneNode(true);c.style.transform='';c.style.margin='0';box.appendChild(c);
+    var x=document.createElement('button');x.type='button';x.className='dg-ov-x';x.textContent='Close';
+    ov.appendChild(x);ov.appendChild(box);document.body.appendChild(ov);document.body.classList.add('dg-lock');x.focus();
+    function close(){ov.remove();document.body.classList.remove('dg-lock');document.removeEventListener('keydown',key)}
+    function key(e){if(e.key==='Escape')close()}
+    document.addEventListener('keydown',key);
+    ov.addEventListener('click',function(e){if(e.target===ov||e.target===x)close()});
+  }
+  document.addEventListener('click',function(e){
+    var wrap=e.target.closest&&e.target.closest('.dg-small');
+    if(!wrap||e.target.closest('button,a')||wrap.closest('.dg-ov'))return;
+    open(wrap.firstElementChild);
+  });
+  var pend=0;
+  new MutationObserver(function(){if(pend)return;pend=requestAnimationFrame(function(){pend=0;scan(document)})}).observe(document.documentElement,{childList:true,subtree:true});
+  if(!ro)window.addEventListener('resize',function(){document.querySelectorAll('.dg-wrap').forEach(fit)});
+  scan(document);
 })();
