@@ -620,6 +620,7 @@ function loadTpl(tries){
   }).catch(function(){if((tries||0)<3)setTimeout(function(){loadTpl((tries||0)+1)},1500*((tries||0)+1));else if(WAITING)$('view-page').innerHTML='<div class="wrap"><p class="note">The notes could not be loaded. Check your connection and reload the page.</p></div>'});
 }
 /* ---------- line pages ---------- */
+var CALM=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
 var MODE=lsGet('csMode','step'),LASTSEC=lsGet('csLast',{});
 function visibleSecs(art){return [].filter.call(art.querySelectorAll('.secs>section'),function(s){return !(isSL()&&s.hasAttribute('data-hl'))})}
 function mountPage(p,sec){
@@ -696,7 +697,7 @@ function buildRail(art,p){
   main.classList.add('has-rail');main.insertBefore(r,main.firstChild);
   r.addEventListener('click',function(e){
     var b=e.target.closest('[data-go]');if(b){showSec(art,b.dataset.go,true);return}
-    var h=e.target.closest('[data-hd]');if(h){var t=art.querySelector('.secs>section.cur .tb-h:nth-of-type(1)');var all=art.querySelectorAll('.secs>section.cur h3.tb-h,.secs>section.cur h3');var el=all[+h.dataset.hd];if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+    var h=e.target.closest('[data-hd]');if(h){var sec=art.querySelector('.secs>section[id="'+h.dataset.hs+'"]'),el=sec&&sec.querySelectorAll(TB?'h3.tb-h':'h3')[+h.dataset.hd];if(el){spyHold();el.scrollIntoView({behavior:CALM.matches?'auto':'smooth',block:'start'});r.querySelectorAll('.rsub button').forEach(function(x){x.classList.toggle('on',x===h)})}return}
     var c=e.target.closest('input[data-cd]');if(c){CANDO[c.dataset.cd]=c.checked?1:0;if(!c.checked)delete CANDO[c.dataset.cd];lsSet('csCanDo',CANDO);railCount(r);return}
     var x=e.target.closest('[data-act]');if(!x)return;
     if(x.dataset.act==='prac'&&window.csPrac)window.csPrac.stop(p+'.'+CUR.s);
@@ -704,36 +705,88 @@ function buildRail(art,p){
   });
 }
 function railCount(r){var n=r.querySelectorAll('input[data-cd]').length,k=r.querySelectorAll('input[data-cd]:checked').length,el=r.querySelector('.rsyl-n');if(el)el.textContent=n?k+' of '+n+' ticked':''}
+function secHeads(sec){var all=sec.querySelectorAll(TB?'h3.tb-h':'h3');return [].filter.call(all,function(x){return x.offsetParent!==null&&x.textContent.trim()}).slice(0,8).map(function(x){return [x,[].indexOf.call(all,x)]})}
+/* the route is drawn once per page; moving between stops only changes classes, so the dots, the fill and the sub-list can animate */
 function railSync(art,sid){
   var r=art&&art.querySelector('.rail');if(!r||!sid)return;
   var p=CUR.p,v=visibleSecs(art),ci=v.findIndex(function(s){return s.id===sid}),rd=READ[p]||[];
-  var meta=CS.meta[p]||{},pg=PAGES[p],code=(art.querySelector('header [style*="font-size: 120px"]')||{}).textContent||'';
-  var h='<div class="rbox rroute"><div class="rhead"><span class="rbadge">'+esc(code.trim()||'')+'</span><span class="rht"><b>Route</b><small>'+(MODE==='step'?'Stop '+(ci+1)+' of '+v.length:v.length+' stops')+' · '+rd.filter(function(x){return v.some(function(s){return s.id===x})}).length+' read</small></span></div><ol class="rline">';
-  v.forEach(function(sec,i){
-    var nm=(art.querySelector('.st[data-sec="'+sec.id+'"] .stn')||{}).textContent||sec.id,cd=(sec.querySelector('span[style*="JetBrains"]')||{}).textContent||'';
-    if(!/^[AB]\d/.test(cd))cd='';
-    var cls=(i===ci?' cur':'')+(i<ci?' past':'')+(rd.indexOf(sec.id)>-1?' read':'')+(sec.id==='quiz'?' term':'');
-    h+='<li class="rst'+cls+'"><button type="button" data-go="'+sec.id+'"'+(i===ci?' aria-current="step"':'')+'><i class="rdot" aria-hidden="true"></i><span class="rn">'+esc(nm)+'</span>'+(cd?'<span class="rcode">'+esc(cd)+'</span>':'')+'</button>';
-    if(i===ci){var hs=[].slice.call(sec.querySelectorAll(TB?'h3.tb-h':'h3')).filter(function(x){return x.offsetParent!==null&&x.textContent.trim()});
-      if(hs.length>1)h+='<ul class="rsub">'+hs.slice(0,8).map(function(x,k){return '<li><button type="button" data-hd="'+[].indexOf.call(sec.querySelectorAll(TB?'h3.tb-h':'h3'),x)+'">'+esc(x.textContent.replace(/\s*\([AB]\d[^)]*\)\s*$/,''))+'</button></li>'}).join('')+'</ul>'}
-    h+='</li>';
+  var key=[p,MODE,isSL()?'sl':'hl',TB?1:0,v.map(function(s){return s.id}).join(',')].join('|');
+  if(r._key!==key){
+    var code=(art.querySelector('header [style*="font-size: 120px"]')||{}).textContent||'';
+    var h='<div class="rbox rroute"><div class="rhead"><span class="rbadge">'+esc(code.trim()||'')+'</span><span class="rht"><b>Route</b><small></small></span></div><ol class="rline"><li class="rfill" aria-hidden="true"></li>';
+    v.forEach(function(sec){
+      var nm=(art.querySelector('.st[data-sec="'+sec.id+'"] .stn')||{}).textContent||sec.id,cd=(sec.querySelector('span[style*="JetBrains"]')||{}).textContent||'';
+      if(!/^[AB]\d/.test(cd))cd='';
+      h+='<li class="rst'+(sec.id==='quiz'?' term':'')+'" data-s="'+sec.id+'"><button type="button" data-go="'+sec.id+'"><i class="rdot" aria-hidden="true"></i><span class="rn">'+esc(nm)+'</span>'+(cd?'<span class="rcode">'+esc(cd)+'</span>':'')+'</button><div class="rsubw"><ul class="rsub"></ul></div></li>';
+    });
+    r.innerHTML=h+'</ol></div><div class="rmore"></div>';
+    r._key=key;r._sid=null;r._fill=null;
+  }
+  var lis=r.querySelectorAll('.rst');
+  lis.forEach(function(li,i){
+    var on=i===ci;li.classList.toggle('cur',on);li.classList.toggle('past',i<ci);li.classList.toggle('read',rd.indexOf(li.dataset.s)>-1);
+    var b=li.firstChild;if(on)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    var ul=li.querySelector('.rsub');
+    /* headings are read when the stop is on screen (in "one stop" the others are hidden), then kept */
+    if(on&&!ul._done){var hs=secHeads(v[i]);ul._done=1;
+      if(hs.length>1)ul.innerHTML=hs.map(function(x){return '<li><button type="button" data-hs="'+v[i].id+'" data-hd="'+x[1]+'">'+esc(x[0].textContent.replace(/\s*\([AB]\d[^)]*\)\s*$/,''))+'</button></li>'}).join('')}
+    li.classList.toggle('open',on&&!!ul.firstChild);
   });
-  h+='</ol></div>';
-  var cur=v[ci],us=cur?sylFor(p,cur.id):[];
+  var sm=r.querySelector('.rht small');if(sm)sm.textContent=(MODE==='step'?'Stop '+(ci+1)+' of '+v.length:v.length+' stops')+' · '+rd.filter(function(x){return v.some(function(s){return s.id===x})}).length+' read';
+  railFill(r,true);
+  if(r._sid===sid)return;
+  var first=r._sid===null;r._sid=sid;
+  var cur=v[ci],us=cur?sylFor(p,cur.id):[],h2='';
   if(us.length){
-    h+='<div class="rbox rsyl"><div class="rh4"><span>IB guide · this stop</span><span class="rsyl-n"></span></div>'+us.map(function(u){
+    h2+='<div class="rbox rsyl"><div class="rh4"><span>IB guide · this stop</span><span class="rsyl-n"></span></div>'+us.map(function(u){
       return '<details class="ru"><summary><span class="ruc">'+esc(u.c)+(u.h?' <em>HL</em>':'')+'</span><span class="rus">'+esc(u.s)+'</span></summary><ul>'+u.b.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'+
         (u.q&&u.q.length?'<div class="rulq"><b>Linking questions</b>'+u.q.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div>':'')+
         '</details><label class="rcan"><input type="checkbox" data-cd="'+esc(u.c)+'"'+(CANDO[u.c]?' checked':'')+'> I can do this</label>'}).join('')+'</div>';
   }
   if(cur){var seen={},ids=[];cur.querySelectorAll('button.gl[data-t]').forEach(function(b){var id=b.dataset.t,t=CS.terms[id];if(!t||seen[id]||(isSL()&&t.h))return;seen[id]=1;ids.push(id)});
-    if(ids.length)h+='<div class="rbox rterms"><div class="rh4"><span>Key terms · this stop</span><span>'+ids.length+'</span></div><div class="rchips">'+ids.slice(0,30).map(function(id){return '<button type="button" class="gl" data-t="'+esc(id)+'">'+esc(CS.terms[id].t)+'</button>'}).join('')+'</div></div>'}
-  var sp=(window.CS_SPEC_Q||[]).filter(function(q){return cur&&q.n===p+'.'+cur.id&&!(isSL()&&q.hl)});
+    if(ids.length)h2+='<div class="rbox rterms"><div class="rh4"><span>Key terms · this stop</span><span>'+ids.length+'</span></div><div class="rchips">'+ids.slice(0,30).map(function(id){return '<button type="button" class="gl" data-t="'+esc(id)+'">'+esc(CS.terms[id].t)+'</button>'}).join('')+'</div></div>'}
+  var pg=PAGES[p],sp=(window.CS_SPEC_Q||[]).filter(function(q){return cur&&q.n===p+'.'+cur.id&&!(isSL()&&q.hl)});
   var nq=cur?CS.prac.filter(function(q){return q.n===p+'.'+cur.id&&q.k!=='term'&&!(isSL()&&q.h)}).length:0;
-  if(pg&&cur&&cur.id!=='quiz')h+='<div class="rbox ract">'+(nq?'<button type="button" class="ract-b" data-act="prac"><b>'+nq+'</b> exam-style question'+(nq>1?'s':'')+' on this stop<span aria-hidden="true">→</span></button>':'')+
+  if(pg&&cur&&cur.id!=='quiz')h2+='<div class="rbox ract">'+(nq?'<button type="button" class="ract-b" data-act="prac"><b>'+nq+'</b> exam-style question'+(nq>1?'s':'')+' on this stop<span aria-hidden="true">→</span></button>':'')+
     (sp.length?sp.slice(0,4).map(function(q){return '<a class="ract-b spec" href="#specimen.'+q.id+'"><b>Specimen</b> '+esc(q.label)+' · '+q.m+' mark'+(q.m>1?'s':'')+'<span aria-hidden="true">→</span></a>'}).join(''):'')+
     '<button type="button" class="ract-b" data-act="fc">Flashcards for '+esc(pg.code)+'<span aria-hidden="true">→</span></button></div>';
-  r.innerHTML=h;railCount(r);
+  var m=r.querySelector('.rmore');m.innerHTML=h2;
+  if(!first&&!CALM.matches){m.classList.remove('rin');void m.offsetWidth;m.classList.add('rin')}
+  railCount(r);subSpy(art);
+}
+/* the solid part of the line eases down to the current dot; it is measured every frame while the sub-lists open and close */
+function railFill(r,kick){
+  var ol=r.querySelector('.rline'),f=ol&&ol.querySelector('.rfill');if(!f)return;
+  if(kick)r._until=performance.now()+420;
+  if(r._raf)return;
+  var last=performance.now();
+  (function step(now){
+    r._raf=0;if(!r.isConnected)return;
+    var d=ol.querySelector('.rst.cur .rdot'),t=0;
+    if(d){var a=ol.getBoundingClientRect(),b=d.getBoundingClientRect();t=Math.max(0,b.top+b.height/2-a.top-12)}
+    var dt=Math.min(64,now-last);last=now;
+    if(r._fill==null||CALM.matches)r._fill=t;else r._fill+=(t-r._fill)*(1-Math.pow(.0015,dt/1000*4));
+    if(Math.abs(t-r._fill)<.5)r._fill=t;
+    f.style.height=r._fill.toFixed(1)+'px';
+    if(r._fill!==t||now<r._until){r._raf=requestAnimationFrame(step);return}
+    railFollow(r);
+  })(last);
+}
+/* keep the current stop in view inside the sidebar, unless the reader is scrolling the sidebar themselves */
+function railFollow(r){
+  if(r.scrollHeight<=r.clientHeight+2||r.matches(':hover'))return;
+  var li=r.querySelector('.rst.cur');if(!li)return;
+  var a=r.getBoundingClientRect(),b=li.getBoundingClientRect(),top=b.top-a.top+r.scrollTop;
+  if(b.top<a.top+24||b.bottom>a.bottom-24)r.scrollTo({top:Math.max(0,top-a.height*.3),behavior:CALM.matches?'auto':'smooth'});
+}
+/* the heading being read in the current stop is marked in the sidebar */
+function subSpy(art){
+  var r=art&&art.querySelector('.rail');if(!r||!r.offsetParent)return;
+  var bs=r.querySelectorAll('.rst.cur .rsub button'),on=-1,line=Math.min(window.innerHeight*.35,260);
+  if(!bs.length)return;
+  var sec=art.querySelector('.secs>section.cur'),all=sec?sec.querySelectorAll(TB?'h3.tb-h':'h3'):[];
+  bs.forEach(function(b,k){var el=all[+b.dataset.hd];if(el&&el.getBoundingClientRect().top<line)on=k});
+  bs.forEach(function(b,k){b.classList.toggle('on',k===on)});
 }
 function markRead(p,sid){if(!p||!sid||sid==='quiz')return;var a=READ[p]||(READ[p]=[]);if(a.indexOf(sid)<0){a.push(sid);lsSet('csRead',READ)}}
 function initLine(art){
@@ -749,11 +802,19 @@ function lineFill(art){
   var r=sts.getBoundingClientRect(),d=c.getBoundingClientRect();f.style.width=Math.max(0,d.left+d.width/2-r.left)+'px';
   var w=art.querySelector('.stw');if(w&&w.scrollWidth>w.clientWidth){var x=d.left-r.left-w.clientWidth/2;w.scrollLeft=Math.max(0,x)}
 }
-/* whole-line layout: follow the reader down the page so the stepper and route sidebar stay in step */
-var SPYT=0;window.addEventListener('scroll',function(){if(SPYT||MODE==='step'||CUR.v!=='page')return;SPYT=requestAnimationFrame(function(){SPYT=0;
-  var art=$('view-page').querySelector('.pg');if(!art||!art.querySelector('.rail,.sts'))return;var v=visibleSecs(art),id=null;
-  v.forEach(function(s){if(s.getBoundingClientRect().top<window.innerHeight*0.4)id=s.id});id=id||(v[0]&&v[0].id);
-  if(id&&id!==CUR.s)showSec(art,id,false)})},{passive:true});
+/* whole-line layout: follow the reader down the page so the stepper and route sidebar stay in step.
+   A stop becomes current once its top passes a line 35% down the screen; while a click is scrolling the page there,
+   the stops it passes over are not lit up on the way. */
+var SPYT=0,SPYH=0,SPYE=0;
+function spyHold(){SPYH=1;clearTimeout(SPYE);SPYE=setTimeout(function(){SPYH=0},1200)}
+function spyRun(){SPYT=0;
+  var art=$('view-page').querySelector('.pg');if(!art||!art.querySelector('.rail,.sts'))return;
+  if(SPYH){clearTimeout(SPYE);SPYE=setTimeout(function(){SPYH=0;spyRun()},140);subSpy(art);return}
+  var v=visibleSecs(art),id=null,line=window.innerHeight*.35;
+  v.forEach(function(s){if(s.getBoundingClientRect().top<line)id=s.id});id=id||(v[0]&&v[0].id);
+  if((window.innerHeight+window.scrollY)>=document.documentElement.scrollHeight-4&&v.length){var lt=v[v.length-1];if(lt.getBoundingClientRect().top<window.innerHeight*.8)id=lt.id}
+  if(id&&id!==CUR.s)showSec(art,id,false);else subSpy(art)}
+window.addEventListener('scroll',function(){if(SPYT||MODE==='step'||CUR.v!=='page')return;SPYT=requestAnimationFrame(spyRun)},{passive:true});
 window.addEventListener('resize',function(){var a=$('view-page')&&$('view-page').querySelector('.pg');if(a)lineFill(a)});
 function showSec(art,id,scroll){
   var v=visibleSecs(art);if(!v.length)return;
@@ -773,7 +834,7 @@ function showSec(art,id,scroll){
   art.classList.toggle('last',i===v.length-1);
   if(scroll){
     var target=MODE==='step'?art.querySelector('.pgtools'):cur;
-    if(target){var r=target.getBoundingClientRect();if(MODE!=='step'||r.top<0||r.top>window.innerHeight*0.6)target.scrollIntoView({block:'start'})}
+    if(target){var r=target.getBoundingClientRect();if(MODE!=='step'||r.top<0||r.top>window.innerHeight*0.6){if(MODE!=='step')spyHold();target.scrollIntoView({block:'start',behavior:MODE!=='step'&&!CALM.matches&&Math.abs(r.top)<window.innerHeight*6?'smooth':'auto'})}}
   }
 }
 function openCards(p){
