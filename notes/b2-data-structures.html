@@ -116,6 +116,7 @@ for (int i = 0; i &lt; names.size(); i++) {         // traverse
     System.out.println(i + " " + names.get(i));
 }
 // remove while traversing: loop backwards so indexes do not shift
+ArrayList&lt;Integer&gt; scores = new ArrayList&lt;&gt;(List.of(45, 80, 30, 90));
 for (int i = scores.size() - 1; i &gt;= 0; i--) {
     if (scores.get(i) &lt; 50) scores.remove(i);
 }</pre></div><h3 class="tb-h">Parallel arrays</h3><p class="tb-p">Sometimes two lists are linked by position: <code>names[3]</code> and <code>emails[3]</code> belong to the same person. These are called <b>parallel arrays</b>. When you find a name at index <i>i</i>, the matching email is at the same index <i>i</i>. If you sort or delete from one array you must do exactly the same to the other, or the data no longer lines up. That risk is one reason programmers often prefer a list of objects instead.</p><div class="tb-box tb-ex"><p><b class="tb-lab">Worked example</b> To find the highest score, set <code>highest = scores[0]</code>, then loop through the rest. Whenever a score is greater than <code>highest</code>, replace it. After the loop, <code>highest</code> holds the maximum.</p></div><div class="tb-box tb-warn"><p><b class="tb-lab">Watch out</b> valid indexes run from 0 to length − 1. Using index <code>len(scores)</code> causes an <a class="gl gB2" href="glossary.html#exception-handling">IndexError</a> in Python or an ArrayIndexOutOfBoundsException in Java, which is the most common list bug.</p></div><div class="tb-end" aria-hidden="true">Cheat-sheet notes for this stop</div></div>
