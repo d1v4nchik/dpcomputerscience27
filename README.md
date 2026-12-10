@@ -53,9 +53,9 @@ Stuck on a word? Press <kbd>/</kbd> on any page to search the notes, the glossar
 
 ## What's inside
 
-<p align="center"><img src=".github/stats.svg" alt="23 topic pages, 1,440 flashcards, 563 practice questions, 751 glossary terms" width="100%"></p>
+<p align="center"><img src=".github/stats.svg" alt="23 topic pages, 1,454 flashcards, 567 practice questions, 760 glossary terms" width="100%"></p>
 
-<p align="center"><sub>Totals for HL. SL has 16 topic pages, 939 flashcards, 360 questions and 518 terms.</sub></p>
+<p align="center"><sub>Totals for HL. SL has 16 topic pages, 945 flashcards, 363 questions and 522 terms.</sub></p>
 
 <table>
   <tr>
