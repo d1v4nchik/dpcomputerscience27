@@ -308,6 +308,11 @@ body:not([data-lang="java"]) .lang-note,body:not([data-lang="java"]) .langhint{d
 .pg summary,.sheet summary{list-style:none}
 .pg summary::-webkit-details-marker,.sheet summary::-webkit-details-marker{display:none}
 .pg div[style*="overflow-x: auto"]{scrollbar-width:thin}
+@media (max-width:700px){.pg .deprow{grid-template-columns:auto auto 1fr!important;row-gap:6px!important}.pg .deprow>:first-child,.pg .deprow>:last-child{grid-column:1/-1}}
+.pg .figwrap{overflow-x:auto;scrollbar-width:thin;max-width:100%}
+.pg .figwrap>svg{display:block}
+.pg .figsc:not(.figend){-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}
+.pg .fighint{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--muted);text-align:right;padding:4px 8px 2px;white-space:nowrap}
 .pg figure svg text{font-family:var(--f-body)}
 
 /* glossary terms in the notes */
