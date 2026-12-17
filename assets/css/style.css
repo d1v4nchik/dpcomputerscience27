@@ -1644,3 +1644,5 @@ body.dg-lock{overflow:hidden}
 /* diagram animations: crawling dashes for "waiting" or "flowing" lines; SMIL motion in the SVGs is paused by app.js when reduced motion is on */
 @keyframes an-dash{to{stroke-dashoffset:-22}}
 .an-dash{animation:an-dash 1.2s linear infinite}
+@keyframes an-wave{0%,100%{opacity:.15}50%{opacity:.75}}
+.an-wave{animation:an-wave 1.8s ease-in-out infinite}
