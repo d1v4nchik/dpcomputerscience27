@@ -409,24 +409,61 @@ function markText(root,rx){
     var mk=document.createElement('mark');mk.className='find';mid.parentNode.replaceChild(mk,mid);mk.appendChild(mid);if(g.first)out.unshift(mk)}
   return out;
 }
+/* Find: try the most exact wording first (the words typed, the term's own name and its other names), then looser
+   wording, and only ever count matches the reader can see. If the words are only in the other notes style (cheat sheet
+   or textbook), switch to it; if only in a diagram, point at the diagram. */
+function esq(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+function findCands(f){
+  var c=[],seen={};
+  function add(rx,multi){if(rx&&!seen[rx.source]){seen[rx.source]=1;c.push([rx,multi])}}
+  function phrase(t,st){t=String(t||'').replace(/\|/g,' ').trim();if(t.length>1)add(rxFor(t,st))}
+  if(f.t)phrase(f.q);
+  if(f.sq)phrase(f.sq,1);
+  if(f.t){var T=CS.terms[f.t]||{};
+    var bare=String(f.q||'').replace(/\s*\([^)]*\)/g,'').trim();if(bare!==f.q){phrase(bare,1);(String(f.q).match(/\(([^)]{4,})\)/g)||[]).forEach(function(x){phrase(x.slice(1,-1),1)})}
+    String(f.q||'').split(/\s+(?:and|or|vs|versus)\s+|\s*[\/,]\s*/i).forEach(function(x){if(x!==f.q)phrase(x,1)});
+    String(T.k||'').split('|').forEach(function(x){phrase(x,1)});if(T.f&&T.f.length>3)phrase(T.f,1)}
+  if(f.q&&f.multi){var alts=f.q.split('|').filter(Boolean).map(esq);if(alts.length)add(new RegExp('(?<![A-Za-z0-9])('+alts.join('|')+')[A-Za-z]*','gi'),1)}
+  if(f.q){phrase(f.q,f.stem);
+    var ws=String(f.sq||f.q).split(/[\s|]+/).filter(function(x){x=x.toLowerCase();return x.length>2&&!STOP[x]}).sort(function(a,b){return b.length-a.length});
+    if(ws.length)add(rxFor(ws[0],1))}
+  return c;
+}
+function findIn(root,f){
+  var c=findCands(f);
+  for(var i=0;i<c.length;i++){var h=markText(root,c[i][0]);if(h.length)return {hits:h,multi:c[i][1]}}
+  if(f.t){var bs=[];root.querySelectorAll('button.gl[data-t="'+f.t+'"]').forEach(function(b){if(!hiddenIn(b,root)){b.classList.add('find-btn');bs.push(b)}});if(bs.length)return {hits:bs}}
+  return {hits:[]};
+}
+function inFigure(root,f){
+  var c=findCands(f),figs=root.querySelectorAll('svg');
+  for(var i=0;i<c.length;i++)for(var k=0;k<figs.length;k++){var sv=figs[k];if(hiddenIn(sv,root))continue;var rx=c[i][0];rx.lastIndex=0;if(rx.test(sv.textContent.replace(/\s+/g,' ')))return sv.closest('figure,.fig,.dg,div')||sv}
+  return null;
+}
 function runFind(f){
   var art=$('view-page').querySelector('.pg');if(!art)return;
-  var sec=art.querySelector('.secs>section.cur')||art,hits=[],anchor=null;
-  if(f.head){var want=nrm(f.head).replace(/\s+/g,' ').trim();sec.querySelectorAll(HEADSEL).forEach(function(h){if(!anchor&&want&&nrm(h.textContent).replace(/\s+/g,' ').trim().indexOf(want)===0)anchor=h})}
-  if(f.t){var trx=rxFor(f.q);if(trx)hits=markText(sec,trx);
-    if(!hits.length)sec.querySelectorAll('button.gl[data-t="'+f.t+'"]').forEach(function(b){if(!hiddenIn(b,sec)){b.classList.add('find-btn');hits.push(b)}})}
-  var multi=false;
-  if(!hits.length&&f.q&&f.multi){var alts=f.q.split('|').filter(Boolean).map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')});
-    if(alts.length){hits=markText(sec,new RegExp('(?<![A-Za-z0-9])('+alts.join('|')+')[A-Za-z]*','gi'));multi=true}}
-  if(!hits.length&&f.q){var rx=rxFor(f.q.replace(/\|/g,' '),f.stem);if(rx)hits=markText(sec,rx);
-    if(!hits.length){var ws=String(f.q).split(/[\s|]+/).filter(function(x){return x.length>2}).sort(function(a,b){return b.length-a.length});if(ws.length)hits=markText(sec,rxFor(ws[0],1))}}
-  if(!hits.length&&!TB&&!f._tb&&sec.querySelector('.tb')){f._tb=1;setTB(true);keyTerms(art);runFind(f);if(!FIND.hits.length){setTB(false);keyTerms(art)}return}   /* only in the textbook text: open it */
-  FIND.hits=hits;FIND.i=0;FIND.label=f.label||f.q||'';
-  if(!hits.length){if(anchor){anchor.scrollIntoView({block:'center',behavior:'smooth'});anchor.classList.add('find-head')}showFindbar(0);return}
+  document.querySelectorAll('mark.find').forEach(function(m){var t=document.createTextNode(m.textContent);m.parentNode.replaceChild(t,m);t.parentNode.normalize()});
+  var sec=art.querySelector('.secs>section.cur')||art,anchor=null,note='';
+  /* the term has no stop of its own: open the stop that actually uses its wording */
+  if(f.t&&!(CS.terms[f.t]||{}).s){var c=findCands(f),secs=visibleSecs(art),pick=null;
+    for(var ci=0;ci<c.length-1&&!pick;ci++){var rx=c[ci][0];[sec].concat(secs).some(function(x){rx.lastIndex=0;if(x&&x.querySelector&&rx.test(x.textContent)){pick=x;return true}})}
+    if(pick&&pick!==sec&&pick.id){showSec(art,pick.id,false);sec=pick}}
+  if(f.head){var want=nrm(f.head).replace(/\s+/g,' ').trim();sec.querySelectorAll(HEADSEL).forEach(function(h){if(!anchor&&want&&!hiddenIn(h,sec)&&nrm(h.textContent).replace(/\s+/g,' ').trim().indexOf(want)===0)anchor=h})}
+  var r=findIn(sec,f);
+  if(!r.hits.length&&sec.querySelector('.tb')){setTB(!TB);keyTerms(art);r=findIn(sec,f);
+    if(r.hits.length)note=TB?'switched to Textbook to show it':'switched to Cheat sheet to show it';else{setTB(!TB);keyTerms(art)}}
+  if(!r.hits.length&&MODE!=='step'){var others=[].filter.call(art.querySelectorAll('.secs>section'),function(s){return s!==sec&&!hiddenIn(s,art)});
+    for(var k=0;k<others.length&&!r.hits.length;k++)r=findIn(others[k],f)}
+  var hits=r.hits;FIND.hits=hits;FIND.i=0;FIND.label=f.label||f.sq||f.q||'';FIND.note=note;
+  if(!hits.length){
+    var fig=inFigure(sec,f);
+    if(fig){fig.scrollIntoView({block:'center',behavior:'smooth'});fig.classList.add('find-head');FIND.note='is labelled in this diagram';showFindbar(0);return}
+    if(anchor){anchor.scrollIntoView({block:'center',behavior:'smooth'});anchor.classList.add('find-head');FIND.note='this part of the stop';showFindbar(0);return}
+    FIND.note=f.t?'isn’t named word for word in these notes, but this stop covers the idea':(isSL()?'is not in the SL notes for this stop: switch to HL to see it':'is not written on this stop: try another search result');showFindbar(0);return}
   hits.forEach(function(h){openDetails(h)});
   var start=0;
-  if(anchor){for(var k=0;k<hits.length;k++){if(anchor.contains(hits[k])||(anchor.compareDocumentPosition(hits[k])&Node.DOCUMENT_POSITION_FOLLOWING)){start=k;break}}}
-  else if(multi){var bestN=0;hits.forEach(function(h,k){var blk=h.closest('p,li,td,th,h3,summary')||h.closest('div');if(!blk||!sec.contains(blk))return;var seen={};blk.querySelectorAll('mark.find').forEach(function(m){seen[m.textContent.toLowerCase().slice(0,5)]=1});var n=Object.keys(seen).length;if(n>bestN){bestN=n;start=k}})}
+  if(anchor){for(var k2=0;k2<hits.length;k2++){if(anchor.contains(hits[k2])||(anchor.compareDocumentPosition(hits[k2])&Node.DOCUMENT_POSITION_FOLLOWING)){start=k2;break}}}
+  else if(r.multi){var bestN=0;hits.forEach(function(h,k){var blk=h.closest('p,li,td,th,h3,summary')||h.closest('div');if(!blk)return;var seen={};blk.querySelectorAll('mark.find').forEach(function(m){seen[m.textContent.toLowerCase().slice(0,5)]=1});var n=Object.keys(seen).length;if(n>bestN){bestN=n;start=k}})}
   focusHit(start);
 }
 function focusHit(i){
@@ -439,7 +476,7 @@ function showFindbar(n){
   if(!fb){fb=document.createElement('div');fb.id='findbar';fb.className='findbar';fb.setAttribute('role','status');document.body.appendChild(fb);
     fb.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.f==='prev')focusHit(FIND.i-1);else if(b.dataset.f==='next')focusHit(FIND.i+1);else clearFind()})}
   fb.hidden=false;
-  fb.innerHTML='<span class="fb-q">“'+esc(String(FIND.label).slice(0,48))+'”</span>'+(n?'<b>'+(FIND.i+1)+' of '+n+'</b><span class="fb-where">on this stop</span><button type="button" data-f="prev" aria-label="Previous match">↑</button><button type="button" data-f="next" aria-label="Next match">↓</button>':'<span class="fb-where">is in this stop, but in a part hidden at this level or language</span>')+'<button type="button" data-f="x" aria-label="Clear highlights">✕</button>';
+  fb.innerHTML='<span class="fb-q">“'+esc(String(FIND.label).slice(0,48))+'”</span>'+(n?'<b>'+(FIND.i+1)+' of '+n+'</b><span class="fb-where">'+(FIND.note?esc(FIND.note):'on this stop')+'</span><button type="button" data-f="prev" aria-label="Previous match">↑</button><button type="button" data-f="next" aria-label="Next match">↓</button>':'<span class="fb-where">'+esc(FIND.note||'')+'</span>')+'<button type="button" data-f="x" aria-label="Clear highlights">✕</button>';
 }
 document.addEventListener('click',function(e){var b=e.target.closest('button[data-expand]');if(!b)return;var box=b.closest('section')||document;var ds=box.querySelectorAll('details.bk-row');var open=b.dataset.expand==='1';ds.forEach(function(d){d.open=open});b.dataset.expand=open?'0':'1';b.textContent=open?'Close all':'Open all'});
 document.addEventListener('click',function(e){var a=e.target.closest('a[data-find],a[data-hide]');if(!a)return;
@@ -463,7 +500,9 @@ function hideAnswer(id){
 }
 
 /* ---------- router ---------- */
-var CUR={v:''};
+var CUR={v:''},NAVSTART=0,RESUMED=false;
+/* previous / next page links open the new page at its first stop, scrolled to the top, not where the reader last left it */
+document.addEventListener('click',function(e){var a=e.target.closest('a[data-start]');if(a)NAVSTART=1},true);
 function parse(h){
   h=String(h||'').replace(/^#/,'');
   if(!h)return {v:'map'};
@@ -518,7 +557,7 @@ function retPill(){
 }
 var PXV={practice:1,flashcards:1,specimen:1},PREV='';
 function go(r,noScroll){
-  PREV=CUR.v;
+  PREV=CUR.v;var hadSec=!!r.s;RESUMED=false;
   closeSheet(true);clearFind();
   if(r.v==='page'){if(RETNAME[CUR.v])RET={v:CUR.v,hash:'#'+CUR.v+(CUR.u?'.'+CUR.u:''),y:window.scrollY,q:FIND.pending&&FIND.pending.hide}}
   else RET=null;
@@ -526,7 +565,7 @@ function go(r,noScroll){
   if(r.v==='page'){mountPage(r.p,r.s);show('page');if(FIND.pending&&!WAITING){var f=FIND.pending;FIND.pending=null;setTimeout(function(){if(f.hide)hideAnswer(f.hide);if(f.q)runFind(f)},40)}}
   else{FIND.pending=null;show(r.v);if(r.v==='map')renderHome();if(r.v==='glossary')renderGloss();if(r.v==='resources')renderRes();if(r.v==='flashcards'&&window.csFc)window.csFc.init();if(r.v==='practice'&&window.csPrac)window.csPrac.render(r.u);if(r.v==='specimen'&&window.csSpec)window.csSpec.render(r.u);if(PXV[r.v]){studyBar();if(!window.csFc)setTimeout(studyBar,0)}}
   if(PXV[r.v]&&PXV[PREV]&&!(r.v==='specimen'&&/-/.test(r.u||''))){var tb=document.querySelector('.view.on .studybar');if(tb){var y=tb.getBoundingClientRect().top+window.scrollY-(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h'))||112)-8;window.scrollTo(0,Math.min(window.scrollY,Math.max(0,y)))}}
-  else if(!noScroll&&!(r.v==='page'&&r.s)&&!(r.v==='specimen'&&/-/.test(r.u||'')))window.scrollTo(0,0);
+  else if(!noScroll&&!(r.v==='page'&&(hadSec||RESUMED))&&!(r.v==='specimen'&&/-/.test(r.u||'')))window.scrollTo(0,0);
   var t=r.v==='page'?(CS.meta[r.p]||{}).title:({map:'Home',flashcards:'Flashcards',practice:'Practice',glossary:'Glossary',resources:'Resources',specimen:'Specimen papers'})[r.v];
   document.title=window.CS_STATIC?(r.v==='map'?'IB Computer Science notes 2027 · SL and HL':(t?t+' · ':'')+'IB Computer Science notes'):(t?t+' · ':'')+'IB CS Cheat Sheet';
 }
@@ -641,15 +680,15 @@ function lineNav(art,p){
     [].forEach.call(hdr.querySelectorAll('a'),function(a){
       if(!/^(Next:|Change to line)/.test(a.textContent.trim()))return;
       if(!next){a.remove();return}
-      a.setAttribute('href','#'+next.id);a.textContent=next.line===me.line?'Next: '+short(next)+' →':'Change to line '+next.line+' →';
+      a.setAttribute('href','#'+next.id);a.dataset.start='1';a.textContent=next.line===me.line?'Next: '+short(next)+' →':'Change to line '+next.line+' →';
     });
   }
   var navs=art.querySelectorAll('main > nav, nav'),foot=navs[navs.length-1];
   if(foot&&foot!==hdr){
     [].forEach.call(foot.querySelectorAll('a'),function(a){
       var sp=a.querySelectorAll('span');if(sp.length<2||a.getAttribute('href')==='#map')return;var lab=sp[0].textContent;
-      if(/Previous|Back to line/.test(lab)){if(!prev)return;a.setAttribute('href','#'+prev.id);sp[0].textContent=prev.line===me.line?'← Previous stop':'← Back to line '+prev.line;sp[1].textContent=full(prev)}
-      else if(/Next stop|Change to line/.test(lab)){if(!next)return;a.setAttribute('href','#'+next.id);sp[0].textContent=next.line===me.line?'Next stop →':'Change to line '+next.line+' →';sp[1].textContent=full(next)}
+      if(/Previous|Back to line/.test(lab)){if(!prev)return;a.setAttribute('href','#'+prev.id);a.dataset.start='1';sp[0].textContent=prev.line===me.line?'← Previous stop':'← Back to line '+prev.line;sp[1].textContent=full(prev)}
+      else if(/Next stop|Change to line/.test(lab)){if(!next)return;a.setAttribute('href','#'+next.id);a.dataset.start='1';sp[0].textContent=next.line===me.line?'Next stop →':'Change to line '+next.line+' →';sp[1].textContent=full(next)}
     });
   }
 }
@@ -679,6 +718,8 @@ function fitFigs(art){
   if(window.ResizeObserver){var ro=new ResizeObserver(function(es){es.forEach(function(e){items.forEach(function(it){if(it.sc===e.target)fit(it)})})});items.forEach(function(it){ro.observe(it.sc)})}
   else items.forEach(fit);
 }
+/* the moving diagrams hold still for readers who ask for less motion */
+function calmFigs(el){if(!CALM.matches||!el)return;el.querySelectorAll('svg').forEach(function(v){if(v.pauseAnimations){v.pauseAnimations();try{v.setCurrentTime(0)}catch(e){}}})}
 function mountPage(p,sec){
   var view=$('view-page'),tpl=tplOf('pg-'+p);WAITING=false;
   if(!tpl){if(!TPL_READY){WAITING=true;view.innerHTML='<div class="wrap"><p class="note">Loading the notes…</p></div>';return}nav('map');return}
@@ -704,13 +745,15 @@ function mountPage(p,sec){
   tools.querySelectorAll('.seg:not(.tbsw) button').forEach(function(b){b.onclick=function(){MODE=b.dataset.mode;lsSet('csMode',MODE);tools.querySelectorAll('.seg:not(.tbsw) button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});art.classList.toggle('step',MODE==='step');showSec(art,CUR.s,false)}});
   var fcb=$('pg-fc');if(fcb)fcb.onclick=function(){openCards(p)};
   tools.querySelectorAll('.tbsw button').forEach(function(b){b.onclick=function(){setTB(b.dataset.tb==='1');keyTerms(art)}});
-  keyTerms(art);fitFigs(art);
+  keyTerms(art);fitFigs(art);calmFigs(art);
   watchCards(art,p,tools);
   art.querySelectorAll('.st').forEach(function(b){b.addEventListener('click',function(){showSec(art,b.dataset.sec,true)})});
   $('st-prev').onclick=function(){var v=visibleSecs(art),i=v.findIndex(function(s){return s.id===CUR.s});if(i>0)showSec(art,v[i-1].id,true)};
   $('st-next').onclick=function(){var v=visibleSecs(art),i=v.findIndex(function(s){return s.id===CUR.s});if(i<v.length-1)showSec(art,v[i+1].id,true)};
-  var want=sec||LASTSEC[p];
-  showSec(art,want,!!sec);
+  var want=sec||(NAVSTART?null:LASTSEC[p]);NAVSTART=0;
+  /* whole-line layout picking up where the reader left off: go to that stop (one-stop layout just shows it from the top) */
+  RESUMED=!sec&&!!want&&MODE!=='step'&&visibleSecs(art).some(function(s,i){return i>0&&s.id===want});
+  showSec(art,want,!!sec||RESUMED);
 }
 /* Videos (as in the BM notes): cards at the end of each stop, plus whole-topic videos at the top of the page */
 var PLAY='<span class="vplay" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5v14l11-7z" fill="#fff"/></svg></span>';
@@ -917,7 +960,7 @@ document.addEventListener('click',function(e){
 /* ---------- term sheet ---------- */
 var SHEET={open:false,ret:null};
 function topicName(g){var t=CS.fc.topics.filter(function(x){return x.id===g})[0];return t?t.name:''}
-function openTerm(tid,from){
+function openTerm(tid,from){var sq=SHEET.sq||'';SHEET.sq='';
   var t=CS.terms[tid];if(!t)return;
   SHEET.ret=from||document.activeElement;
   var line=t.g.slice(0,2),q=t.q.replace(/\s*\[(\d+)\]\s*$/,''),mk=(t.q.match(/\[(\d+)\]\s*$/)||[])[1];
@@ -928,12 +971,12 @@ function openTerm(tid,from){
   if(t.q)h+='<div class="sh-prac"><b class="q">Full-mark practice: '+esc(q)+(mk?' <span class="mono" style="font-size:12px;color:var(--well-muted)">['+mk+']</span>':'')+'</b><details><summary>Show the marking points</summary><ul style="margin-top:8px">'+t.a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></details></div>';
   h+='<div class="sh-links">'+(t.p?'<a class="minibtn" href="#'+routeOf(t.p)+(t.s?'.'+t.s:'')+'">Open in the notes →</a>':'')+'<button type="button" class="minibtn" id="sh-fc">Flashcards for '+esc(t.g)+'</button></div></div>';
   $('sheet-in').innerHTML=h;
-  if(t.fig){var fb=$('sh-figbox'),tp=tplOf('fig-'+t.fig);if(fb&&tp)fb.appendChild(tp.content.cloneNode(true))}
+  if(t.fig){var fb=$('sh-figbox'),tp=tplOf('fig-'+t.fig);if(fb&&tp){fb.appendChild(tp.content.cloneNode(true));calmFigs(fb)}}
   clearTimeout(SHEET.t);$('sheet').classList.remove('out');$('sheet-scrim').classList.remove('out');
   $('sheet').hidden=false;$('sheet-scrim').hidden=false;SHEET.open=true;
   $('sh-close').onclick=function(){closeSheet()};
   $('sh-fc').onclick=function(){closeSheet(true);if(window.csFc)window.csFc.openTopics([t.g],'flash');nav('flashcards')};
-  var link=$('sheet-in').querySelector('a.minibtn');if(link)link.addEventListener('click',function(e){e.preventDefault();closeSheet(true);findReq({t:tid,q:t.t,label:t.t});nav(link.getAttribute('href').slice(1))});
+  var link=$('sheet-in').querySelector('a.minibtn');if(link)link.addEventListener('click',function(e){e.preventDefault();closeSheet(true);findReq({t:tid,q:t.t,label:t.t,sq:sq});nav(link.getAttribute('href').slice(1))});
   $('sheet-in').scrollTop=0;$('sh-close').focus();
 }
 function closeSheet(silent){
@@ -1096,7 +1139,7 @@ function drawSearch(q){
     var m=CS.meta[x.e.p]||{};return '<button type="button" class="sr-i th-'+(m.line||'IA')+'" data-h="'+routeOf(x.e.p)+'.'+x.e.s+'" data-f="'+esc(r.phrase)+'" data-head="'+esc(r.head||'')+'"'+(r.multi?' data-multi="1"':'')+'><span class="k">'+esc((x.e.c||'')+' · '+(m.title||''))+(x.e.h?' · HL':'')+'</span><b>'+hl(x.e.t,words)+(sub?' <span class="sr-sub">› '+hl(sub,words)+'</span>':'')+'</b><span>'+(i>60?'… ':'')+hl(snip,words)+' …</span></button>'}).join('');
   box.innerHTML=h||'<div class="sr-none">Nothing found for “'+esc(q)+'”. Try fewer or different words, for example the key term on its own.'+(sl?' Some topics are HL only: switch to HL to search them too.':'')+'</div>';
 }
-$('search-res').addEventListener('click',function(e){var b=e.target.closest('.sr-i');if(!b)return;var q=$('search-in').value.trim();closeSearch();if(b.dataset.t)openTerm(b.dataset.t);else{findReq({q:b.dataset.f||q,label:q,stem:1,head:b.dataset.head||'',multi:!!b.dataset.multi});nav(b.dataset.h)}});
+$('search-res').addEventListener('click',function(e){var b=e.target.closest('.sr-i');if(!b)return;var q=$('search-in').value.trim();closeSearch();if(b.dataset.t){SHEET.sq=q;openTerm(b.dataset.t)}else{findReq({q:b.dataset.f||q,label:q,stem:1,head:b.dataset.head||'',multi:!!b.dataset.multi});nav(b.dataset.h)}});
 $('search-in').addEventListener('keydown',function(e){
   var items=[].slice.call($('search-res').querySelectorAll('.sr-i'));if(!items.length)return;
   var i=items.findIndex(function(x){return x.classList.contains('sel')});

@@ -1603,3 +1603,44 @@ figure:has(.erow){container-type:inline-size}
 .dg-ov-in{max-width:100%;max-height:calc(100% - 56px);overflow:auto;background:var(--bgffffff);border-radius:16px;padding:16px;-webkit-overflow-scrolling:touch}
 .dg-ov-x{align-self:flex-end;font:600 14px/1 system-ui,sans-serif;padding:9px 16px;border-radius:999px;border:0;background:var(--bgffffff);color:var(--ink);cursor:pointer}
 body.dg-lock{overflow:hidden}
+/* ---------- schema figures (drawn by tools/build_figs.py): tables with example rows and crow's-foot links ---------- */
+.sv{margin:4px 0;border:1.5px solid var(--hair);border-radius:16px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:12px;background:var(--card);max-width:100%}
+.sv-k{display:flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tdark)}
+.sv-k span{width:8px;height:8px;border-radius:2px;background:var(--tdark);flex:none}
+.sv-rels{display:flex;flex-direction:column;gap:8px}
+.sv-rel{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;gap:4px 8px;font-size:12.5px}
+.sv-rel>b{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.04em;padding:4px 8px;border-radius:8px;background:var(--line);color:var(--on,#15171C)}
+.sv-line{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.sv-line em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.sv-cf{display:block;overflow:visible}
+.sv-cf path{stroke:var(--ink);stroke-width:2;fill:none}.sv-cf .sv-o{stroke:var(--ink);stroke-width:2;fill:var(--card)}
+.sv-rel small{color:var(--muted);font-size:12px;line-height:1.35;min-width:0}
+.sv-ts{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.sv-t{border:1.5px solid var(--mid);border-radius:12px;overflow:hidden;background:var(--card);max-width:100%;flex:0 1 auto}
+.sv-n{padding:5px 10px;font-family:var(--f-mono);font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--tdark);background:var(--tint);border-bottom:1px solid var(--tint2)}
+.sv-sc{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sv table{border-collapse:collapse;font-size:13px;width:100%}
+.sv th{text-align:left;font-size:12px;font-weight:700;padding:6px 10px 5px;white-space:nowrap;vertical-align:bottom;background:color-mix(in srgb,var(--tint) 55%,var(--card))}
+.sv th span{display:inline}.sv th.k span{text-decoration:underline;text-underline-offset:2px}.sv th.f span{font-style:italic;color:var(--tdark)}
+.sv th small{display:block;font-weight:500;font-size:10.5px;color:var(--muted);font-family:var(--f-mono)}
+.sv th i{font-style:normal;font-family:var(--f-mono);font-size:9.5px;font-weight:600;border-radius:4px;padding:0 4px;margin-right:4px;vertical-align:1px}
+.sv th i.pk{background:var(--ink);color:var(--card)}.sv th i.fk{background:var(--line);color:#15171C}
+.sv td{padding:5px 10px;border-top:1px solid var(--hair);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sv td.bad{background:var(--rbg);color:var(--rtx);font-weight:700}
+.sv td.good{background:var(--gbg);color:var(--gtx);font-weight:700}
+.sv td.nil{color:var(--faint);font-style:italic}
+.sv figcaption{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+@media (max-width:600px){.sv{padding:12px 10px 14px}.sv-rel{grid-template-columns:auto auto auto;}.sv-rel small{grid-column:1/-1}.sv td,.sv th{padding-left:8px;padding-right:8px}}
+.cfa{margin:4px 0;border:1.5px solid var(--hair);border-radius:16px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
+.cfa figcaption{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.cfa-box{fill:var(--line)}.cfa-bt{font-size:13px;font-weight:700;fill:#15171C;letter-spacing:.04em}
+.cfa-ln,.cfa-sym{stroke:var(--ink);stroke-width:2.5;fill:none}.cfa-c{fill:var(--card)}
+.cfa-ring{fill:none;stroke:var(--hlbg);stroke-width:3;opacity:0}
+.cfa-lead{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 3;fill:none}
+.cfa-t1{font-size:15px;font-weight:700;fill:var(--ink)}.cfa-t2{font-size:14px;fill:var(--muted)}.cfa-t3{font-size:14px;fill:var(--muted)}
+/* the two symbols light up in turn: maximum first, then minimum */
+@keyframes cfa-ring{0%,8%{opacity:0}14%,42%{opacity:1}48%,100%{opacity:0}}
+.cfa-max .cfa-ring{animation:cfa-ring 5s infinite}.cfa-min .cfa-ring{animation:cfa-ring 5s 2.5s infinite}
+/* diagram animations: crawling dashes for "waiting" or "flowing" lines; SMIL motion in the SVGs is paused by app.js when reduced motion is on */
+@keyframes an-dash{to{stroke-dashoffset:-22}}
+.an-dash{animation:an-dash 1.2s linear infinite}
