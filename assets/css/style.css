@@ -1646,3 +1646,7 @@ body.dg-lock{overflow:hidden}
 .an-dash{animation:an-dash 1.2s linear infinite}
 @keyframes an-wave{0%,100%{opacity:.15}50%{opacity:.75}}
 .an-wave{animation:an-wave 1.8s ease-in-out infinite}
+.txf .tx-a{fill:var(--tint);stroke:var(--line);stroke-width:2}.txf .tx-n{font-size:12px;fill:var(--muted)}.txf .tx-b{font-size:17px;font-weight:700;fill:var(--ink);font-family:var(--f-mono)}
+.txf .tx-g{fill:var(--g)}.txf .tx-w{fill:var(--r)}.txf .tx-l{font-size:13px;font-weight:700;fill:var(--ink)}
+.txf .tx-c{fill:#F2A900;stroke:#15171C;stroke-width:1.5}.txf .tx-ct{font-size:10px;font-weight:700;fill:#15171C}
+.txf .tx-z{fill:none;stroke:var(--r);stroke-width:3;stroke-linejoin:round}.txf .tx-r{font-size:12.5px;font-weight:700;fill:var(--r)}.txf .tx-ok{font-size:12.5px;font-weight:700;fill:var(--g)}
