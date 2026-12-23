@@ -827,10 +827,6 @@ body[data-tb="on"] .tb{display:flex;flex-direction:column;gap:12px;margin:2px 0 
 .mk:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
 .mk.sug{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
 .wsug{font-size:12.5px;color:var(--tx3);margin:8px 0 0}
-.wai{margin-top:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.wai-res{background:var(--ans-bg);border:1px solid var(--ans-bd);color:var(--tx);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.55}
-.wai-res b{color:var(--ans-tx)}
-.wai-wait{font-size:13px;color:var(--tx3)}
 .btn.sm{padding:4px 10px;font-size:12px;margin-left:6px;min-height:0}
 .wmiss{text-align:left;margin:16px auto 0;max-width:760px;display:grid;gap:8px}
 .wm{background:var(--bg3);border-radius:12px;padding:10px 12px}
@@ -922,7 +918,6 @@ body[data-tb="on"] .tb{display:flex;flex-direction:column;gap:12px;margin:2px 0 
 .pq-btns button:hover{border-color:var(--ink)}
 .pq-btns button[aria-pressed="true"]{background:var(--line);border-color:var(--line);color:var(--on)}
 .pq-of{font-weight:700;color:var(--ink)}
-.pq-aiout:empty{display:none}
 .px-more{display:flex;justify-content:center;margin-top:16px}
 .px-paper-setup h2{margin:0;font-family:var(--f-disp);font-size:30px;font-weight:800;letter-spacing:-.02em}
 .px-paper-setup p{margin:0;max-width:70ch}

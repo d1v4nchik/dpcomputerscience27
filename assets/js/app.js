@@ -34,35 +34,9 @@ var P=lsGet('csPrac',null);if(!P||typeof P!=='object')P={q:{},papers:[]};if(!P.q
 function rec(id){return P.q[id]||null}
 function status(id){var r=rec(id);if(!r||r[0]==null)return 'new';return r[0]>=r[1]?'full':'lost'}
 function starred(id){var r=rec(id);return !!(r&&r[3])}
-var Sync={ref:null,ok:false,busy:false,again:false,timer:null,started:false};
-function dirty(){lsSet('csPrac',P);if(Sync.ok){clearTimeout(Sync.timer);Sync.timer=setTimeout(push,2000)}}
+function dirty(){lsSet('csPrac',P)}
 function setScore(id,s){var q=BYID[id];var r=(rec(id)||[null,q.m,0,0]).slice();r[0]=s;r[1]=q.m;r[2]=Date.now();P.q[id]=r;dirty()}
 function toggleStar(id){var q=BYID[id];var r=(rec(id)||[null,q.m,0,0]).slice();r[3]=r[3]?0:1;r[2]=Date.now();P.q[id]=r;dirty()}
-function merge(d){
-  if(!d||typeof d!=='object')return;
-  var rq=d.q||{};Object.keys(rq).forEach(function(id){var a=P.q[id],b=rq[id];if(!Array.isArray(b))return;if(!a||(b[2]||0)>(a[2]||0))P.q[id]=b});
-  if(Array.isArray(d.papers)){var seen={};P.papers.forEach(function(p){seen[p[0]]=1});d.papers.forEach(function(p){if(Array.isArray(p)&&!seen[p[0]])P.papers.push(p)});P.papers.sort(function(a,b){return a[0]-b[0]});P.papers=P.papers.slice(-30)}
-  lsSet('csPrac',P);
-}
-function push(){
-  if(!Sync.ok||!Sync.ref)return;if(Sync.busy){Sync.again=true;return}Sync.busy=true;
-  Sync.ref.set({v:1,q:P.q,papers:P.papers,updated:Date.now()}).then(function(){Sync.busy=false;if(Sync.again){Sync.again=false;push()}},function(e){Sync.busy=false;if(e&&(e.code==='revoked'||e.code==='invalid_argument'||e.code==='not_granted')){Sync.ok=false;badge()}});
-}
-function syncInit(){
-  if(Sync.started)return;Sync.started=true;
-  try{if(!window.host||typeof window.host.use!=='function')return}catch(e){return}
-  Promise.all([window.host.use('db'),window.host.use('user')]).then(function(r){
-    var db=r[0],user=r[1];if(!db||!user||typeof user.id!=='function')return null;
-    return user.id().then(function(uid){
-      if(!uid)return null;
-      Sync.ref=db.doc('data/users/'+uid+'/practice');
-      return Sync.ref.get().then(function(s){if(s&&s.exists)merge(s.data());Sync.ok=true;badge();if(V.ready)draw();if(Object.keys(P.q).length)push()});
-    });
-  }).catch(function(){Sync.ok=false;badge()});
-}
-function badge(){var b=$('px-sync');if(!b)return;b.classList.toggle('on',Sync.ok);b.lastChild.textContent=Sync.ok?'Scores saved to your account':'Scores saved on this device'}
-var SAMPLE=null;
-function samp(){try{if(window.host&&window.host.use)window.host.use('sample').then(function(s){SAMPLE=s||null;if(SAMPLE&&V.ready)document.querySelectorAll('.pq-ai').forEach(function(b){b.hidden=false})}).catch(function(){})}catch(e){}}
 
 /* ---------- filters ---------- */
 var F=lsGet('csPracF',{u:'all',src:'exam',cmd:'',mk:'',st:'',q:'',shuffle:false});
@@ -130,7 +104,7 @@ function render(u){
     $('px-shuf').addEventListener('change',function(){F.shuffle=this.checked;saveF();V.order=null;V.shown=15;draw()});
     $('px-body').addEventListener('click',onClick);
     $('px-body').addEventListener('change',onChange);
-    V.ready=true;syncInit();samp();badge();
+    V.ready=true;
   }
   draw();
 }
@@ -181,7 +155,7 @@ function card(q,n,opt){
     (opt.paper?'':'<span class="pq-stat st-'+s+'"'+(s==='new'?' hidden':'')+'>'+(s==='full'?'Full marks':s==='new'?'':'Scored '+r[0]+'/'+r[1])+'</span>')+'</div>'+
     (/Python/.test(q.q)?'<p class="lang-note">Sitting Paper 2 in Java? Answer in Java: the marking points are the same.</p>':'')+
     '<textarea class="pq-ans" rows="'+(q.m>=6?6:3)+'" placeholder="Write your answer" aria-label="Your answer">'+esc(V.ans[q.id]||'')+'</textarea>';
-  if(!opt.paper)out+='<div class="pq-act"><button type="button" class="pq-msb" data-a="ms">Show markscheme</button><button type="button" class="minibtn pq-ai" data-a="ai"'+(SAMPLE?'':' hidden')+'><span aria-hidden="true">✦</span> Mark my answer</button></div>';
+  if(!opt.paper)out+='<div class="pq-act"><button type="button" class="pq-msb" data-a="ms">Show markscheme</button></div>';
   out+='<div class="pq-ms"'+(opt.open?'':' hidden')+'>'+ms(q)+(q.st&&q.st.length?'<div class="pq-steps"><div class="pq-lab">How to get the marks</div><ol>'+q.st.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol></div>':'')+(q.tr?'<div class="pq-tr"><span class="pq-trl">Watch out</span> '+q.tr+'</div>':'')+(opt.paper?'':'<div class="pq-foot">'+notesLink(q)+'</div>')+'</div></article>';
   return out;
 }
@@ -191,7 +165,7 @@ function ms(q){
     '<ul class="pq-pts">'+q.a.map(function(a,i){return '<li>'+(essay?'<span class="pq-dot" aria-hidden="true"></span><span>'+a+'</span>':'<label><input type="checkbox" data-pt="'+i+'"><span>'+a+'</span></label>')+'</li>'}).join('')+'</ul>'+
     (q.ex?'<div class="pq-ex"><div class="pq-lab">Example answer · other correct answers earn the same marks</div><pre class="lang-py">'+esc(q.ex.py)+'</pre><pre class="lang-java">'+esc(q.ex.java)+'</pre></div>':'')+
     (essay?'<p class="pq-band">'+(q.m===12?'HL markbands: 1–3 basic · 4–6 adequate · 7–9 competent · 10–12 proficient.':'SL markbands: 1–2 basic · 3–4 adequate · 5–6 competent.')+' Top band: a clear position, accurate case-study terms, both sides with specific mechanisms, and a justified conclusion.</p>':'')+
-    (essay?'<div class="pq-score"><span>Your mark</span><span class="pq-btns">'+Array.apply(null,Array(q.m+1)).map(function(_,i){return '<button type="button" data-mk="'+i+'" aria-pressed="'+(cur===i)+'">'+i+'</button>'}).join('')+'</span><span class="pq-of">/ '+q.m+'</span></div>':'<div class="pq-score"><span>Your mark</span><b class="pq-auto">'+(cur==null?'–':cur)+'</b><span class="pq-of">/ '+q.m+'</span></div>')+'<div class="pq-aiout" aria-live="polite"></div>';
+    (essay?'<div class="pq-score"><span>Your mark</span><span class="pq-btns">'+Array.apply(null,Array(q.m+1)).map(function(_,i){return '<button type="button" data-mk="'+i+'" aria-pressed="'+(cur===i)+'">'+i+'</button>'}).join('')+'</span><span class="pq-of">/ '+q.m+'</span></div>':'<div class="pq-score"><span>Your mark</span><b class="pq-auto">'+(cur==null?'–':cur)+'</b><span class="pq-of">/ '+q.m+'</span></div>')+'';
 }
 V.ans=lsGet('csPracAns',{});
 var ansT=null;function saveAns(){clearTimeout(ansT);ansT=setTimeout(function(){lsSet('csPracAns',V.ans)},600)}
@@ -300,7 +274,6 @@ function onClick(e){
   if(b.dataset.mk!=null&&q){pick(q,+b.dataset.mk,c,false);return}
   if(a==='star'&&q){toggleStar(q.id);b.setAttribute('aria-pressed',String(starred(q.id)));b.textContent=starred(q.id)?'★':'☆';return}
   if(a==='ms'&&q){var m=c.querySelector('.pq-ms');m.hidden=!m.hidden;b.textContent=m.hidden?'Show markscheme':'Hide markscheme';return}
-  if(a==='ai'&&q){autoMark(q,c,b);return}
   if(a==='more'){V.shown+=15;drawList();return}
   if(a==='allq'){STOPF=null;V.shown=15;V.order=null;draw();return}
   if(b.dataset.pp!=null&&!c){F.pp=b.dataset.pp;saveF();V.order=null;draw();return}
@@ -315,29 +288,6 @@ function onClick(e){
     P.papers.push([Date.now(),got,total,P0.took||P0.mins]);P.papers=P.papers.slice(-30);dirty();
     V.paper=null;drawPaper();head();return;
   }
-}
-function autoMark(q,c,btn){
-  var out=c.querySelector('.pq-aiout'),ans=(c.querySelector('.pq-ans').value||'').trim();
-  var m=c.querySelector('.pq-ms');if(m.hidden){m.hidden=false;var sb=c.querySelector('[data-a="ms"]');if(sb)sb.textContent='Hide markscheme'}
-  if(!SAMPLE){out.innerHTML='<span class="wai-wait">Automatic marking is not available here. Mark it yourself with the ticks.</span>';return}
-  if(ans.length<3){out.innerHTML='<span class="wai-wait">Write your answer in the box first, then ask for a mark.</span>';return}
-  btn.disabled=true;out.innerHTML='<span class="wai-wait">Marking your answer…</span>';
-  var pts=q.a.map(function(x,i){return (i+1)+'. '+strip(x)}).join('\n');
-  var prompt='You are an IB Diploma Computer Science examiner (syllabus first assessed 2027). Mark the student answer strictly against the markscheme.\n'+
-    'Command term: '+q.c+'. Total marks: '+q.m+'.\n'+(q.k==='essay'?'This is an extended response marked with markbands. The model response below shows what a top-band answer contains.\n':'Award one mark per markscheme point the answer clearly makes (accept equivalent wording, do not reward vague or contradictory statements), up to the total.\n')+
-    '\nQuestion: '+strip(q.q)+'\n\nMarkscheme points:\n'+pts+'\n\nStudent answer:\n'+ans.slice(0,3000)+'\n\n'+
-    'Reply with only JSON: {"mark": integer 0-'+q.m+', "points": [numbers of the markscheme points awarded], "feedback": "two short sentences to the student: what earned marks and exactly what to add for the missing marks"}';
-  SAMPLE.json(prompt,{modelTier:'quick'}).then(function(res){
-    var mk=res&&res.mark!=null?Math.max(0,Math.min(q.m,Math.round(+res.mark))):null;if(mk==null||isNaN(mk))throw {code:'invalid_json'};
-    btn.disabled=false;
-    if(q.k!=='essay'&&Array.isArray(res.points))c.querySelectorAll('input[data-pt]').forEach(function(x){x.checked=res.points.map(Number).indexOf(+x.dataset.pt+1)>-1});
-    pressMark(q.id,mk);
-    out.innerHTML='<div class="wai-res"><b>Suggested mark: '+mk+' / '+q.m+'.</b> '+esc(String(res.feedback||''))+' <button type="button" class="btn sm" data-mk="'+mk+'">Use this mark</button></div>';
-  }).catch(function(e){
-    btn.disabled=false;var code=e&&e.code;
-    if(code==='not_granted'){SAMPLE=null;document.querySelectorAll('.pq-ai').forEach(function(x){x.hidden=true});out.innerHTML='<span class="wai-wait">Automatic marking is switched off for this page. Mark it yourself with the ticks.</span>';return}
-    out.innerHTML='<span class="wai-wait">'+(code==='rate_limited'?'Marking is busy right now. Try again in a minute, or mark it yourself.':'This one couldn\'t be marked. Mark it yourself with the ticks.')+'</span>';
-  });
 }
 function stopName(n){var ps=n.split('.'),m=CS.meta[ps[0]],st=m&&m.st.filter(function(x){return x[0]===ps[1]})[0];return (PAGES[ps[0]]?PAGES[ps[0]].code+' · ':'')+(st?st[1]:ps[1])}
 window.csPrac={render:render,mode:function(){return V.mode},setMode:function(m){V.mode=m;if(V.ready)draw()},stop:function(n){STOPF=n;V.shown=15;V.order=null;V.mode='bank';if(location.hash==='#practice'&&V.ready)draw();else window.csNav('practice')},level:function(){if(V.ready){V.order=null;V.shown=15;if(V.paper&&!V.paper.done){}else draw()}},count:function(sl){return Q.filter(function(q){return !(sl&&q.h)&&q.k!=='term'}).length}};
@@ -1185,33 +1135,7 @@ function setLv(id,l){var e=pc(id).slice();e[0]=Math.max(0,Math.min(3,l));e[2]=Da
 function star(id){return !!pc(id)[1]}
 function toggleStar(id){var e=pc(id).slice();e[1]=e[1]?0:1;e[2]=Date.now();P.cards[id]=e;dirty()}
 function setBest(k,v,lower){var b=P.best[k];if(b==null||(lower?v<b:v>b)){P.best[k]=v;dirty();return true}return false}
-var Sync={ref:null,ok:false,busy:false,again:false,timer:null,started:false};
-function dirty(){lsSet('csFcProg',P);if(Sync.ok){clearTimeout(Sync.timer);Sync.timer=setTimeout(pushSync,2500)}}
-function mergeIn(r){
-  if(!r||typeof r!=='object')return;
-  var rc=r.cards||{};Object.keys(rc).forEach(function(id){var a=P.cards[id],b=rc[id];if(!Array.isArray(b))return;if(!a||(b[2]||0)>(a[2]||0))P.cards[id]=b});
-  var rb=r.best||{};Object.keys(rb).forEach(function(k){if(P.best[k]==null)P.best[k]=rb[k];else if(/^match/.test(k))P.best[k]=Math.min(P.best[k],rb[k]);else P.best[k]=Math.max(P.best[k],rb[k])});
-  lsSet('csFcProg',P);
-}
-function pushSync(){
-  if(!Sync.ok||!Sync.ref)return;
-  if(Sync.busy){Sync.again=true;return}
-  Sync.busy=true;
-  Sync.ref.set({v:1,cards:P.cards,best:P.best,updated:Date.now()}).then(function(){Sync.busy=false;if(Sync.again){Sync.again=false;pushSync()}},function(e){Sync.busy=false;if(e&&(e.code==='revoked'||e.code==='invalid_argument'||e.code==='not_granted')){Sync.ok=false;syncBadge()}});
-}
-function syncInit(){
-  if(Sync.started)return;Sync.started=true;
-  if(!window.host||typeof window.host.use!=='function')return;
-  Promise.all([window.host.use('db'),window.host.use('user')]).then(function(r){
-    var db=r[0],user=r[1];if(!db||!user||!user.id)return null;
-    return user.id().then(function(uid){
-      if(!uid)return null;
-      Sync.ref=db.doc('data/users/'+uid+'/progress');
-      return Sync.ref.get().then(function(s){if(s&&s.exists)mergeIn(s.data());Sync.ok=true;syncBadge();renderDeck();if(Object.keys(P.cards).length)pushSync()});
-    });
-  }).catch(function(){Sync.ok=false;syncBadge()});
-}
-function syncBadge(){var b=$('fcx-sync');if(!b)return;b.classList.toggle('on',Sync.ok);b.lastChild.textContent=Sync.ok?'Progress saved to your account':'Progress saved on this device'}
+function dirty(){lsSet('csFcProg',P)}
 
 /* ---------- selection ---------- */
 var S=lsGet('csFcSel',{unit:'all',topics:[],starred:false,hideM:false,mode:'flash'});
@@ -1480,7 +1404,6 @@ function bindQ(st,q,done){
 }
 
 /* ---------- WRITE: "Define it" (term → your definition, marked like an examiner) or "Name it" (definition → term) ---------- */
-var SAMPLE=null;try{if(window.host&&window.host.use)window.host.use('sample').then(function(s){SAMPLE=s||null}).catch(function(){})}catch(e){}
 var WSTOP={};('a an the and or of to in on at by for with from as is are was were be been being it its this that these those which who whom whose what when where how than then so such into onto over under about after before between within without through during per each every any all some more most less least other another same own can could may might must will would should do does did done has have had not no only also very just but if their there them they he she his her you your we our us one two three usually often mainly often used use uses using made make makes making way ways part parts kind type types such e g eg ie etc both either neither while whereas instead rather around up down out off back still even well like based related called known something thing things given whether itself themselves').split(' ').forEach(function(w){WSTOP[w]=1});
 function wstem(w){w=String(w).toLowerCase().replace(/[’']/g,'');if(w.length>5)w=w.replace(/(ations|ation|ings|ing|ments|ment|nesses|ness|ities|ity|ies|ied|ers|er|ed|es|ly|s)$/,'');else if(w.length>3)w=w.replace(/(es|s)$/,'');return w}
 var WSYN={};[['computer','system','device','machine','hardware'],['data','information'],['program','software','application','app','code'],['store','save','hold','keep','storage'],['user','person','people','human'],['instruction','command','statement'],['process','processing','execute','run','perform','carry'],['fast','quick','speed','faster','quickly'],['send','transmit','transfer','transmission','pass'],['receive','get','obtain'],['error','mistake','fault','bug'],['identify','recognise','recognize','find','detect'],['unique','uniquely','distinct'],['value','number'],['increase','rise','grow','more','higher'],['decrease','reduce','fall','less','lower','fewer'],['connect','link','join','connection'],['network','internet','lan','wan'],['memory','ram'],['table','relation'],['record','row','tuple'],['field','attribute','column'],['function','method','procedure','subroutine'],['object','instance'],['model','algorithm'],['label','labelled','labeled','tag']].forEach(function(g,i){g.forEach(function(w){WSYN[wstem(w)]=i})});
@@ -1553,29 +1476,12 @@ function defineFeedback(c){
     '<p class="qask" style="margin-top:14px">Mark your answer like an examiner would</p><div class="wbtns">'+
     [[2,'Full, clear definition'],[1,'Partial: right idea, but vague or incomplete'],[0,'Wrong, or the key idea is missing']].map(function(m){return '<button class="mk mk'+m[0]+(r.sug===m[0]?' sug':'')+'" data-mk="'+m[0]+'"><b>'+m[0]+'</b><span>'+m[1]+'</span></button>'}).join('')+'</div>'+
     '<p class="wsug">Suggested from the key words: <b>'+r.sug+' / 2</b>. You decide: the key words are a guide, not the markscheme.</p>'+
-    (SAMPLE&&M.ans?'<div class="wai"><button class="btn" id="wd-ask"><span aria-hidden="true">✦</span> Mark it for me</button><div id="wd-ai" aria-live="polite"></div></div>':'')+'</div>';
+    '</div>';
   var fb=$('wd-fb');fb.innerHTML=h;
   var sb=fb.querySelector('.mk.sug');if(sb)sb.focus({preventScroll:true});
   fb.scrollIntoView({behavior:'smooth',block:'nearest'});
-  fb.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.mk!=null){recordMark(c,+b.dataset.mk);return}if(b.id==='wd-ask')autoMark(c,b)};
+  fb.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.mk!=null){recordMark(c,+b.dataset.mk);return}};
   keyH={'0':function(){recordMark(c,0)},'1':function(){recordMark(c,1)},'2':function(){recordMark(c,2)}};
-}
-function autoMark(c,btn){
-  var out=$('wd-ai');if(!SAMPLE||!out)return;btn.disabled=true;out.innerHTML='<span class="wai-wait">Marking your answer…</span>';
-  var prompt='You are an IB Diploma Computer Science examiner marking a "Define" question worth 2 marks.\n'+
-    'Markscheme: award 2 for a full, clear definition that conveys knowledge and understanding similar or equal to the model answer; award 1 for a basic definition that conveys partial knowledge and understanding; award 0 if the key idea is wrong or missing. Do not penalise spelling or wording when the meaning is right, and do not reward copying the term itself.\n\n'+
-    'Term: '+c.f+'\nModel answer: '+c.b+'\nStudent answer: '+M.ans.slice(0,1500)+'\n\n'+
-    'Reply with only JSON: {"mark": 0, 1 or 2, "feedback": "one short sentence to the student saying what earned the mark or what exactly is missing"}';
-  SAMPLE.json(prompt,{modelTier:'quick'}).then(function(res){
-    var mk=res&&[0,1,2].indexOf(+res.mark)>-1?+res.mark:null;if(mk==null)throw {code:'invalid_json'};
-    if(!$('wd-ai'))return;
-    out.innerHTML='<div class="wai-res"><b>Suggested mark: '+mk+' / 2.</b> '+esc(String(res.feedback||''))+' <button class="btn sm" data-mk="'+mk+'">Use this mark</button></div>';
-  }).catch(function(e){
-    var code=e&&e.code;if(!$('wd-ai'))return;
-    if(code==='not_granted'){SAMPLE=null;out.innerHTML='<span class="wai-wait">Automatic marking is switched off for this page. Mark it yourself above.</span>';return}
-    out.innerHTML='<span class="wai-wait">'+(code==='rate_limited'?'Marking is busy right now. Mark it yourself above.':'This one couldn\'t be marked. Mark it yourself above.')+'</span>';
-    btn.disabled=false;
-  });
 }
 function recordMark(c,mk){
   if(M.marked===M.i)return;M.marked=M.i;
@@ -1924,7 +1830,7 @@ window.csFc={
     this.ready=true;
     $('fc-deck').addEventListener('click',deckClick);
     $('fc-modes').addEventListener('click',function(e){var b=e.target.closest('button');if(b&&b.dataset.m)setMode(b.dataset.m)});
-    renderDeck();renderModes();resetMode();syncBadge();syncInit();if(FOCUS_NEXT){FOCUS_NEXT=false;focus(true)}
+    renderDeck();renderModes();resetMode();if(FOCUS_NEXT){FOCUS_NEXT=false;focus(true)}
   },
   openUnit:function(u){var sl=isSL();S.unit=String(u);S.topics=BM.topics.filter(function(t){return String(t.u)===String(u)&&!(sl&&t.hl)}).map(function(t){return t.id});S.collapsed=false;saveSel();if(this.ready){renderDeck();resetMode()}},
   openMode:function(m){S.mode=m;saveSel();if(this.ready){renderModes();resetMode()}},
