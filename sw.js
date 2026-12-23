@@ -1,7 +1,7 @@
 /* Service worker: keeps a copy of the notes on this device so the site still opens offline.
    It always tries the network first, so anyone online gets the newest notes automatically,
    and only falls back to the saved copy when there is no connection. */
-var CACHE = 'cs-notes-v1';
+var CACHE = 'cs-notes-v2';
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
@@ -35,11 +35,16 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(fetch(req).then(function (r) {
     if (r && (r.ok || r.type === 'opaque')) {
       var copy = r.clone();
-      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      caches.open(CACHE).then(function (c) {
+        // A new ?v= replaces the older copy, so going offline never mixes two versions of the site.
+        return (local && url.search ? c.delete(req, { ignoreSearch: true }) : Promise.resolve()).then(function () { return c.put(req, copy); });
+      }).catch(function () {});
     }
     return r;
   }).catch(function () {
-    return caches.match(req, { ignoreSearch: local }).then(function (hit) {
+    return caches.match(req).then(function (exact) {
+      return exact || caches.match(req, { ignoreSearch: local });
+    }).then(function (hit) {
       return hit || (req.mode === 'navigate' ? caches.match('./') : Response.error());
     });
   }));
