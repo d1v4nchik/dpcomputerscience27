@@ -1645,3 +1645,14 @@ body.dg-lock{overflow:hidden}
 .txf .tx-g{fill:var(--g)}.txf .tx-w{fill:var(--r)}.txf .tx-l{font-size:13px;font-weight:700;fill:var(--ink)}
 .txf .tx-c{fill:#F2A900;stroke:#15171C;stroke-width:1.5}.txf .tx-ct{font-size:10px;font-weight:700;fill:#15171C}
 .txf .tx-z{fill:none;stroke:var(--r);stroke-width:3;stroke-linejoin:round}.txf .tx-r{font-size:12.5px;font-weight:700;fill:var(--r)}.txf .tx-ok{font-size:12.5px;font-weight:700;fill:var(--g)}
+
+/* a schema figure inside the "UNF / 1NF / 3NF" step list takes the full row, not the narrow label column */
+[style*="grid-template-columns: 52px 1fr"]>.sv{grid-column:1/-1}
+.spc-q code,.spc-stem code,.spc-stem2 code{overflow-wrap:anywhere;white-space:normal}
+@media (max-width:600px){
+  .sv-rel{grid-template-columns:minmax(0,auto) auto minmax(0,auto);justify-content:start}.sv-rel>b{min-width:0;overflow-wrap:anywhere}
+  /* weighting bars wrap instead of cutting off "Internal assessment" */
+  [aria-label*="weighting: Paper 1"]>div,[aria-label^="IA criteria out of 30"]>div:first-child>div{flex-basis:118px!important}
+  [aria-label^="IA criteria out of 30"]>div:first-child{flex-wrap:wrap}
+}
+@media (max-width:380px){[aria-label^="The character H has code 72"]{zoom:.76}.tb-p,.tb-p code{white-space:normal;overflow-wrap:anywhere}}
