@@ -209,4 +209,4 @@ Please do. Send the <a href="https://d1v4nchik.github.io/dpcomputerscience27/">l
 <br>
 
 <p align="center"><b>Good luck with your exams.</b></p>
-<p align="center"><sub><a href="CONTRIBUTING.md">Help edit the site</a></sub></p>
+<p align="center"><sub><a href="CONTRIBUTING.md">Help edit the site</a> &nbsp;&middot;&nbsp; <a href="ACCESSIBILITY.md">Accessibility</a></sub></p>

@@ -1,0 +1,29 @@
+name: Accessibility problem
+description: Something is hard or impossible to use, for example with a keyboard, a screen reader or zoom
+title: "[Accessibility] "
+labels: ["accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. You don't need to share anything about your health or a disability.
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      description: Page name or topic code, or paste the page link
+      placeholder: "Flashcards, or A1.1"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What were you trying to do, and what got in the way?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Device, browser and any assistive tool
+      placeholder: "iPad, Safari, VoiceOver"
+    validations:
+      required: false

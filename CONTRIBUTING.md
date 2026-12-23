@@ -56,4 +56,5 @@ When you change `app.js`, `data.js` or `style.css`, bump the `?v=` number on the
 
 - Keep explanations in plain words, and match the wording of the 2027 subject guide for definitions.
 - Don't paste copyrighted IB material such as past paper questions or markschemes. Write your own questions in the same style.
-- Be kind in issues and reviews. Everyone here is a student or a teacher.
+- Be kind in issues and reviews. Everyone here is a student or a teacher. See the [code of conduct](CODE_OF_CONDUCT.md).
+- Found a security problem? Follow the [security policy](SECURITY.md) instead of opening a public issue.
