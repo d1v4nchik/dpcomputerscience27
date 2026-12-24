@@ -511,7 +511,7 @@ function retPill(){
         if(c){c.scrollIntoView({block:'center'});c.classList.remove('pq-flash');void c.offsetWidth;c.classList.add('pq-flash')}else window.scrollTo(0,R.y)},80)}}
   b.hidden=!(RET&&CUR.v==='page');if(RET)b.textContent='← Back to '+RETNAME[RET.v];
 }
-var PXV={practice:1,flashcards:1,specimen:1},PREV='';
+var PXV={practice:1,flashcards:1,specimen:1},PREV='',SAID=null;
 function go(r,noScroll){
   PREV=CUR.v;var hadSec=!!r.s;RESUMED=false;
   closeSheet(true);closeSearch();clearFind();
@@ -524,9 +524,12 @@ function go(r,noScroll){
   if(PXV[r.v]&&PXV[PREV]&&!(r.v==='specimen'&&/-/.test(r.u||''))){var tb=document.querySelector('.view.on .studybar');if(tb){var y=tb.getBoundingClientRect().top+window.scrollY-(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h'))||112)-8;window.scrollTo(0,Math.min(window.scrollY,Math.max(0,y)))}}
   else if(!noScroll&&!(r.v==='page'&&(hadSec||RESUMED))&&!(r.v==='specimen'&&/-/.test(r.u||'')))window.scrollTo(0,0);
   var t=r.v==='page'?(CS.meta[r.p]||{}).title:({map:'Home',flashcards:'Flashcards',practice:'Practice',glossary:'Glossary',resources:'Resources',specimen:'Specimen papers'})[r.v];
+  if(SAID!==null&&SAID!==t)say((t||'')+' page');SAID=t||'';
   document.title=window.CS_STATIC?(r.v==='map'?'IB Computer Science notes 2027 · SL and HL':(t?t+' · ':'')+'IB Computer Science notes'):(t?t+' · ':'')+'IB CS Cheat Sheet';
 }
 window.addEventListener('hashchange',function(){go(parse(location.hash))});
+/* short messages for screen readers */
+function say(t){$('say').textContent=t}
 function nav(h){if(location.hash==='#'+h)go(parse(h));else location.hash=h}
 window.csNav=nav;
 
@@ -661,7 +664,7 @@ function fitFigs(art){
     items.push({sc:sc,svg:svg,vb:vb.width,fs:mn});
   });
   art.querySelectorAll('figure [style*="overflow-x: auto"]').forEach(function(sc){
-    var d=sc.firstElementChild;if(d&&d.getAttribute('role')==='img'&&/position: relative/.test(d.getAttribute('style')||''))return; /* scaled to fit elsewhere */
+    var d=sc.firstElementChild;if(d&&/^(img|group)$/.test(d.getAttribute('role'))&&/position: relative/.test(d.getAttribute('style')||''))return; /* scaled to fit elsewhere */
     items.push({sc:sc,plain:1})});
   if(!items.length)return;
   function edge(sc){sc.classList.toggle('figend',sc.scrollLeft+sc.clientWidth>=sc.scrollWidth-4)}
@@ -675,6 +678,15 @@ function fitFigs(art){
   if(window.ResizeObserver){var ro=new ResizeObserver(function(es){es.forEach(function(e){items.forEach(function(it){if(it.sc===e.target)fit(it)})})});items.forEach(function(it){ro.observe(it.sc)})}
   else items.forEach(fit);
 }
+/* anything that scrolls sideways can be scrolled with the arrow keys too */
+function keyScroll(){
+  document.querySelectorAll('.view.on pre,.view.on .sv-sc,.view.on .figwrap,.view.on [style*="overflow-x: auto"]').forEach(function(x){
+    var on=x.scrollWidth>x.clientWidth+1&&!x.querySelector('a[href],button,input,[tabindex="0"]');
+    if(on)x.setAttribute('tabindex','0');else if(x.getAttribute('tabindex')==='0')x.removeAttribute('tabindex');
+  });
+}
+var KS;function keyScrollSoon(){clearTimeout(KS);KS=setTimeout(keyScroll,120)}
+window.addEventListener('resize',keyScrollSoon);window.addEventListener('hashchange',keyScrollSoon);window.addEventListener('load',keyScrollSoon);document.addEventListener('click',keyScrollSoon);
 /* the moving diagrams hold still for readers who ask for less motion */
 function calmFigs(el){if(!CALM.matches||!el)return;el.querySelectorAll('svg').forEach(function(v){if(v.pauseAnimations){v.pauseAnimations();try{v.setCurrentTime(0)}catch(e){}}})}
 function mountPage(p,sec){
@@ -686,7 +698,7 @@ function mountPage(p,sec){
     view.innerHTML='<div class="wrap"><div class="hlgate"><span class="hltag">HL only</span><h2>'+esc(meta.title)+'</h2><p>This stop is Higher Level content. Switch to HL to read it, or go back to the line map.</p><div class="sh-links"><button class="pill pri" type="button" id="gate-hl" style="--line:var(--hlbg);--on:var(--hlfg)">Switch to HL</button><a class="pill" href="#map">Line map</a></div></div></div>';
     $('gate-hl').onclick=function(){setLevel('hl')};return;
   }
-  view.appendChild(tpl.content.cloneNode(true));
+  view.appendChild(tpl.content.cloneNode(true));keyScrollSoon();
   var art=view.querySelector('.pg'),secs=art.querySelector('.secs');
   if(!secs){return}
   initLine(art);buildRail(art,p);lineNav(art,p);
@@ -1074,8 +1086,9 @@ function scoreSec(x,Q){
   if(dense)return {sc:sc,phrase:dense.join('|'),at:Math.max(0,bestAt),multi:true};
   return {sc:sc,phrase:best.join(' '),at:Math.max(0,bestAt)};
 }
-function openSearch(){$('searchbox').hidden=false;var i=$('search-in');i.value='';drawSearch('');setTimeout(function(){i.focus()},20);if(TPL_READY&&!IDX)setTimeout(buildIdx,80)}
-function closeSearch(){$('searchbox').hidden=true}
+var SRET=null;
+function openSearch(){if($('searchbox').hidden)SRET=document.activeElement;$('searchbox').hidden=false;var i=$('search-in');i.value='';drawSearch('');setTimeout(function(){i.focus()},20);if(TPL_READY&&!IDX)setTimeout(buildIdx,80)}
+function closeSearch(){if($('searchbox').hidden)return;$('searchbox').hidden=true;if(SRET&&SRET.isConnected&&SRET.focus)SRET.focus({preventScroll:true});SRET=null}
 $('btn-search').addEventListener('click',openSearch);
 $('search-close').addEventListener('click',closeSearch);
 $('searchbox').addEventListener('click',function(e){if(e.target===$('searchbox'))closeSearch()});
@@ -1088,7 +1101,7 @@ function hl(text,words){
 }
 function drawSearch(q){
   var box=$('search-res'),sl=isSL();q=q.trim();
-  if(q.length<2){box.innerHTML='<div class="sr-none">Type a word, a phrase or a whole question. Try “cache”, “binary search”, “role of prompt engineering” or “text-to-image vs image-to-image”.</div>';return}
+  if(q.length<2){say('');box.innerHTML='<div class="sr-none">Type a word, a phrase or a whole question. Try “cache”, “binary search”, “role of prompt engineering” or “text-to-image vs image-to-image”.</div>';return}
   var Q=parseQ(q),words=Q.stems,nq0=nrm(q).trim();
   var terms=Object.keys(CS.terms).map(function(k){var t=CS.terms[k];if(sl&&t.h)return null;var tt=' '+nrm(t.t+' '+t.f+' '+(t.k||''))+' ',all=' '+nrm(t.t+' '+t.f+' '+(t.k||'')+' '+t.ib)+' ',hit=0,inTitle=0;
       Q.stems.forEach(function(st){if(all.indexOf(' '+st)>-1)hit++;if(tt.indexOf(' '+st)>-1)inTitle++});
@@ -1104,6 +1117,7 @@ function drawSearch(q){
     if(r.head)sub=r.head;else x.heads.forEach(function(hd){if(hd[3]&&hd[0]<=i+1)sub=hd[1]});
     var m=CS.meta[x.e.p]||{};return '<button type="button" class="sr-i th-'+(m.line||'IA')+'" data-h="'+routeOf(x.e.p)+'.'+x.e.s+'" data-f="'+esc(r.phrase)+'" data-head="'+esc(r.head||'')+'"'+(r.multi?' data-multi="1"':'')+'><span class="k">'+esc((x.e.c||'')+' · '+(m.title||''))+(x.e.h?' · HL':'')+'</span><b>'+hl(x.e.t,words)+(sub?' <span class="sr-sub">› '+hl(sub,words)+'</span>':'')+'</b><span>'+(i>60?'… ':'')+hl(snip,words)+' …</span></button>'}).join('');
   if(!TPL_READY)h+='<div class="sr-none">Still loading the notes, more results in a moment…</div>';
+  var found=terms.length+secs.length;say(found?found+(found===1?' result':' results'):'Nothing found');
   box.innerHTML=h||'<div class="sr-none">Nothing found for “'+esc(q)+'”. Try fewer or different words, for example the key term on its own.'+(sl?' Some topics are HL only: switch to HL to search them too.':'')+'</div>';
 }
 $('search-res').addEventListener('click',function(e){var b=e.target.closest('.sr-i');if(!b)return;var q=$('search-in').value.trim();closeSearch();if(b.dataset.t){SHEET.sq=q;openTerm(b.dataset.t)}else{findReq({q:b.dataset.f||q,label:q,stem:1,head:b.dataset.head||'',multi:!!b.dataset.multi});nav(b.dataset.h)}});
@@ -1112,6 +1126,20 @@ $('search-in').addEventListener('keydown',function(e){
   var i=items.findIndex(function(x){return x.classList.contains('sel')});
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(i>-1)items[i].classList.remove('sel');i=e.key==='ArrowDown'?Math.min(items.length-1,i+1):Math.max(0,i-1);items[i].classList.add('sel');items[i].scrollIntoView({block:'nearest'})}
   if(e.key==='Enter'){e.preventDefault();(items[i>-1?i:0]).click()}
+});
+/* while a window is open, Tab goes round inside it */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Tab')return;
+  var box=document.querySelector('.dg-ov')||(!$('searchbox').hidden?$('searchbox'):SHEET.open?$('sheet'):null);if(!box)return;
+  var f=[].slice.call(box.querySelectorAll('a[href],button:not([disabled]),input,select,textarea,summary,[tabindex="0"]')).filter(function(x){return x.getClientRects().length});
+  if(!f.length)return;
+  var a=document.activeElement,first=f[0],last=f[f.length-1];
+  if(!box.contains(a)||(e.shiftKey?a===first:a===last)){e.preventDefault();(e.shiftKey?last:first).focus()}
+});
+$('skip').addEventListener('click',function(e){
+  e.preventDefault();
+  var v=document.querySelector('.view.on'),t=v&&(v.querySelector('main')||v)||$('app');
+  t.setAttribute('tabindex','-1');t.focus();
 });
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){if(!$('searchbox').hidden){closeSearch();return}if(SHEET.open){closeSheet();return}if(FIND.hits.length||($('findbar')&&!$('findbar').hidden)){clearFind();return}}
@@ -1289,6 +1317,7 @@ document.addEventListener('keydown',function(e){
   if(!keyH)return;if(!fv||!fv.classList.contains('on'))return;
   var tag=(e.target.tagName||'').toLowerCase();
   if(tag==='input'||tag==='select'||tag==='textarea'){if(e.key==='Enter'&&keyH.enter){keyH.enter(e)}return}
+  if(e.key===' '&&e.target.closest&&e.target.closest('button,a,summary')&&e.target.matches(':focus-visible'))return;   /* Space presses the button you are on */
   if(keyH[e.key]){e.preventDefault();keyH[e.key](e)}
 });
 function emptyMsg(st,extra){st.innerHTML='<div class="empty"><b>No cards to show</b>'+(extra||'Pick at least one topic above, or untick "Starred only" or "Skip mastered cards".')+'</div>'}
@@ -1314,17 +1343,20 @@ function drawFlash(st){
     return;
   }
   var c=M.list[M.i],front=M.opt.defFirst?c.b:c.f,back=M.opt.defFirst?c.f:c.b;
-  var pct=M.i/M.list.length*100;
+  var pct=M.i/M.list.length*100,hid=' inert aria-hidden="true"',kb=document.activeElement&&st.contains(document.activeElement)&&document.activeElement.matches('.fl-ctrl button:focus-visible');
   var h=head('Flashcards','<label class="pnum" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="fl-shuf"'+(M.opt.shuffle?' checked':'')+'> Shuffle</label><label class="pnum" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="fl-def"'+(M.opt.defFirst?' checked':'')+'> Definition first</label>')+
     '<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div class="prog"><i style="width:'+pct+'%"></i></div><span class="pnum">'+(M.i+1)+' / '+M.list.length+'</span></div>'+
-    '<div class="flip'+(M.flipped?' flipped':'')+'" id="fl-card" tabindex="0" role="button" aria-label="Flip card"><div class="flip-in">'+
-    '<div class="face front"><div class="fmeta"><span>'+esc(c.top.n+' '+c.top.name)+'</span>'+(c.h?'<span class="tagg hl">HL</span>':'')+'<button class="star'+(star(c.i)?' on':'')+'" data-star="1" aria-label="Star this card">★</button></div><div class="ftxt">'+fxp(c,front)+'</div><div class="fhint">Tap or press Space to flip</div></div>'+
-    '<div class="face back"><div class="fmeta"><span>'+(M.opt.defFirst?(c.k==='d'?'Term':'Question'):(c.k==='f'?'Formula':(c.k==='d'?'Definition':'Answer')))+'</span><span class="lvlpill lv'+lvl(c.i)+'">'+LVN[lvl(c.i)]+'</span></div><div class="ftxt">'+esc(back)+'</div>'+(c.x&&!M.opt.defFirst?'<div class="fwhy"><b>Why</b> '+esc(c.x)+'</div>':'')+'<div class="fhint">How did you do?</div></div>'+
+    '<div class="flip'+(M.flipped?' flipped':'')+'" id="fl-card"><div class="flip-in">'+
+    '<div class="face front"'+(M.flipped?hid:'')+'><div class="fmeta"><span>'+esc(c.top.n+' '+c.top.name)+'</span>'+(c.h?'<span class="tagg hl">HL</span>':'')+'<button class="star'+(star(c.i)?' on':'')+'" data-star="1" aria-label="Star this card">★</button></div><div class="ftxt">'+fxp(c,front)+'</div><div class="fhint">Tap or press Space to flip</div></div>'+
+    '<div class="face back"'+(M.flipped?'':hid)+'><div class="fmeta"><span>'+(M.opt.defFirst?(c.k==='d'?'Term':'Question'):(c.k==='f'?'Formula':(c.k==='d'?'Definition':'Answer')))+'</span><span class="lvlpill lv'+lvl(c.i)+'">'+LVN[lvl(c.i)]+'</span></div><div class="ftxt">'+esc(back)+'</div>'+(c.x&&!M.opt.defFirst?'<div class="fwhy"><b>Why</b> '+esc(c.x)+'</div>':'')+'<div class="fhint">How did you do?</div></div>'+
     '</div></div>'+
     '<div class="fl-ctrl"><button class="btn bad" id="fl-no">Still learning<span class="kbd">←</span></button><button class="btn" id="fl-flip">Flip<span class="kbd">Space</span></button><button class="btn good" id="fl-yes">Know it<span class="kbd">→</span></button></div>'+
-    '<div class="fl-ctrl" style="margin-top:6px"><button class="minibtn" id="fl-back"'+(M.i?'':' disabled')+'>Previous card</button></div>';
+    '<div class="fl-ctrl" style="margin-top:6px"><button class="minibtn" id="fl-back"'+(M.i?'':' disabled')+'>Previous card</button></div><p class="sr" id="fl-say"></p>';
   st.innerHTML=h;
-  function flip(){M.flipped=!M.flipped;var fc=$('fl-card');if(fc)fc.classList.toggle('flipped',M.flipped)}
+  if(kb)$('fl-flip').focus();
+  function flip(){M.flipped=!M.flipped;var fc=$('fl-card');if(!fc)return;fc.classList.toggle('flipped',M.flipped);
+    [['.front',M.flipped],['.back',!M.flipped]].forEach(function(x){var f=fc.querySelector(x[0]);f.inert=x[1];if(x[1])f.setAttribute('aria-hidden','true');else f.removeAttribute('aria-hidden')});
+    $('fl-say').textContent=M.flipped?back:front}
   function answer(k){var cc=M.list[M.i];(M.hist=M.hist||[]).push([k,lvl(cc.i)]);if(k){M.know++;if(lvl(cc.i)<2)setLv(cc.i,2)}else{M.learn.push(cc);setLv(cc.i,Math.min(lvl(cc.i),1)||1)}M.i++;M.flipped=false;drawFlash()}
   st.onclick=function(e){
     var b=e.target.closest('button,input');
@@ -1963,7 +1995,7 @@ document.addEventListener('keydown',function(e){var v=$('view-flashcards');if(!v
 
 /* ---------- wide diagrams: scale to fit the column, tap to see full size ---------- */
 (function(){
-  var SEL='div[style*="overflow-x: auto"] > div[role="img"][style*="position: relative"]';
+  var SEL='div[style*="overflow-x: auto"] > div[role][aria-label][style*="position: relative"]';
   var ro=window.ResizeObserver?new ResizeObserver(function(es){es.forEach(function(e){fit(e.target)})}):null;
   function fit(wrap){
     var d=wrap.firstElementChild;if(!d)return;
@@ -1979,18 +2011,20 @@ document.addEventListener('keydown',function(e){var v=$('view-flashcards');if(!v
   function scan(root){
     (root.querySelectorAll?root:document).querySelectorAll(SEL).forEach(function(d){
       var wrap=d.parentElement;if(wrap._dg)return;wrap._dg=1;wrap.classList.add('dg-wrap');
+      var fb=document.createElement('button');fb.type='button';fb.className='dg-full';fb.textContent='See full size';fb.onclick=function(){open(d)};wrap.appendChild(fb);
       if(ro)ro.observe(wrap);else fit(wrap);
     });
   }
   function open(d){
+    var ret=document.activeElement;
     var ov=document.createElement('div');ov.className='dg-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Diagram at full size');
     var box=document.createElement('div');box.className='dg-ov-in';
     var c=d.cloneNode(true);c.style.transform='';c.style.margin='0';box.appendChild(c);
     var x=document.createElement('button');x.type='button';x.className='dg-ov-x';x.textContent='Close';
     ov.appendChild(x);ov.appendChild(box);document.body.appendChild(ov);document.body.classList.add('dg-lock');x.focus();
-    function close(){ov.remove();document.body.classList.remove('dg-lock');document.removeEventListener('keydown',key)}
-    function key(e){if(e.key==='Escape')close()}
-    document.addEventListener('keydown',key);
+    function close(){ov.remove();document.body.classList.remove('dg-lock');document.removeEventListener('keydown',key,true);if(ret&&ret.focus)ret.focus({preventScroll:true})}
+    function key(e){if(e.key==='Escape'){e.stopPropagation();close()}}
+    document.addEventListener('keydown',key,true);
     ov.addEventListener('click',function(e){if(e.target===ov||e.target===x)close()});
   }
   document.addEventListener('click',function(e){
